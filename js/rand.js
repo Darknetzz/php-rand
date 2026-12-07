@@ -1114,22 +1114,29 @@ function newClientCopyableElementId() {
     return "copy_cli_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
 }
 
+/**
+ * Labelled copyable output with Copy and Download buttons, built in the browser.
+ * @param {{label: string, content: string, filename: string}} item
+ */
+function clientCopyableBlockHtml(item) {
+    const copyId = newClientCopyableElementId();
+    const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(item.content);
+    return "<div style='margin-bottom:15px;'>"
+        + "<strong class='copyable-label'>" + htmlEscape(item.label) + "</strong>"
+        + "<div class='copyable-content'>"
+        + "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(item.content) + "</div>"
+        + "<div class='copyable-actions'>"
+        + "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;'>"
+        + "<i class='icon-copy'></i> Copy</button>"
+        + "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(item.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>"
+        + "<i class='icon-download'></i> Download " + htmlEscape(item.label)
+        + "</a></div></div></div>";
+}
+
 function buildClientKeyOutput(items, title) {
     let html = "<div class='card border-info mb-3'><h5 class='card-header'>" + htmlEscape(title) + "</h5><div class='card-body'>";
     items.forEach(function(item) {
-        const copyId = newClientCopyableElementId();
-        const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(item.content);
-        html += "<div style='margin-bottom:15px;'>";
-        html += "<strong class='copyable-label'>" + htmlEscape(item.label) + "</strong>";
-        html += "<div class='copyable-content'>";
-        html += "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(item.content) + "</div>";
-        html += "<div class='copyable-actions'>";
-        html += "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;\">";
-        html += "<i class='icon-copy'></i> Copy";
-        html += "</button>";
-        html += "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(item.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>";
-        html += "<i class='icon-download'></i> Download " + htmlEscape(item.label);
-        html += "</a></div></div></div>";
+        html += clientCopyableBlockHtml(item);
     });
     html += "</div></div>";
     return html;
@@ -1172,42 +1179,20 @@ function buildClientSshKeyOutput(slotItems, title) {
     let isFirst = true;
     presentPublic.forEach(function(slot) {
         const item = bySlot[slot];
-        const copyId = newClientCopyableElementId();
-        const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(item.content);
         let panelClass = "crypto-ssh-output-panel";
         if (publicCount > 1 && !isFirst) {
             panelClass += " d-none";
         }
         isFirst = false;
         panelsHtml += "<div class=\"" + panelClass + "\" data-format=\"" + htmlEscape(slot) + "\">";
-        panelsHtml += "<div style='margin-bottom:15px;'>";
-        panelsHtml += "<strong class='copyable-label'>" + htmlEscape(item.label) + "</strong>";
-        panelsHtml += "<div class='copyable-content'>";
-        panelsHtml += "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(item.content) + "</div>";
-        panelsHtml += "<div class='copyable-actions'>";
-        panelsHtml += "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;\">";
-        panelsHtml += "<i class='icon-copy'></i> Copy</button>";
-        panelsHtml += "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(item.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>";
-        panelsHtml += "<i class='icon-download'></i> Download " + htmlEscape(item.label);
-        panelsHtml += "</a></div></div></div></div>";
+        panelsHtml += clientCopyableBlockHtml(item) + "</div>";
     });
 
     let privateHtml = "";
     const priv = bySlot["private-pem"];
     if (priv) {
-        const copyId = newClientCopyableElementId();
-        const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(priv.content);
-        privateHtml = "<div class=\"crypto-ssh-private-block mt-3 pt-3 border-top border-secondary\">";
-        privateHtml += "<div style='margin-bottom:15px;'>";
-        privateHtml += "<strong class='copyable-label'>" + htmlEscape(priv.label) + "</strong>";
-        privateHtml += "<div class='copyable-content'>";
-        privateHtml += "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(priv.content) + "</div>";
-        privateHtml += "<div class='copyable-actions'>";
-        privateHtml += "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;\">";
-        privateHtml += "<i class='icon-copy'></i> Copy</button>";
-        privateHtml += "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(priv.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>";
-        privateHtml += "<i class='icon-download'></i> Download " + htmlEscape(priv.label);
-        privateHtml += "</a></div></div></div></div>";
+        privateHtml = "<div class=\"crypto-ssh-private-block mt-3 pt-3 border-top border-secondary\">"
+            + clientCopyableBlockHtml(priv) + "</div>";
     }
 
     return "<div class=\"card border-info mb-3 crypto-ssh-key-output-card\" data-crypto-ssh-output>"
@@ -2474,9 +2459,36 @@ function initColourGenUi($root) {
                 }).join("")
                 + "</div></div>";
         }).join(""));
+        renderCss();
+    }
+
+    /** CSS custom property name prefix, e.g. "color" -> --color-1. */
+    function cssPrefix() {
+        const p = String($form.find("#colour_css_prefix").val() || "")
+            .trim().toLowerCase().replace(/^-+/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/-+$/, "");
+        return p || "color";
+    }
+
+    function renderCss() {
+        const prefix = cssPrefix();
+        const single = swatches.length === 1;
+        const lines = [];
+        swatches.forEach(function(s, i) {
+            const name = "--" + prefix + (single ? "" : "-" + (i + 1));
+            const rgb = hexToRgb(s.hex);
+            lines.push("  " + name + ": " + s.hex.toLowerCase() + ";");
+            lines.push("  " + name + "-rgb: " + rgb.r + ", " + rgb.g + ", " + rgb.b + ";");
+        });
+        const css = ":root {\n" + lines.join("\n") + "\n}\n";
+        $form.find("#colour_css").html(clientCopyableBlockHtml({
+            label: "CSS variables",
+            content: css,
+            filename: (single ? prefix : prefix + "-palette") + ".css"
+        }));
     }
 
     $form.on("click", "#colour_generate", generate);
+    $form.on("input", "#colour_css_prefix", renderCss);
     $form.on("change", "input[name='colour_mode']", function() {
         $form.find(".colour-scheme-field").toggleClass("d-none", mode() !== "palette");
         generate();
