@@ -65,7 +65,7 @@
                 </div>
 
                 <div class="d-flex gap-3">
-                    <?= submitBtn("serialization", "action", "🔁 Convert", "refresh-cw", "lg") ?>
+                    <?= submitBtn("serialization", "action", "Convert", "refresh-cw", "lg") ?>
                 </div>
             </form>
         </div>
