@@ -240,6 +240,28 @@ function ensureHighlightJsAssets(theme) {
     });
 }
 
+/**
+ * Syntax-highlight a copyable body in place with highlight.js (loaded on demand),
+ * using the theme that matches the page. The plain text stays as the fallback,
+ * and Copy still gets the plain text (copyToClipboard reads textContent).
+ */
+function highlightCopyableBody(el, code, lang) {
+    if (!el) {
+        return;
+    }
+    const theme = document.documentElement.getAttribute("data-bs-theme") === "light" ? "light" : "dark";
+    ensureHighlightJsAssets(theme).then(function() {
+        return ensureHighlightJsLanguage(lang);
+    }).then(function() {
+        // Skip if the output was re-rendered while highlight.js loaded.
+        if (!el.isConnected || el.textContent !== code || typeof hljs === "undefined" || !hljs.getLanguage(lang)) {
+            return;
+        }
+        el.innerHTML = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+        el.classList.add("hljs", "copyable-code");
+    });
+}
+
 /* ===================================================================== */
 /*                    FUNCTION: ensureMarkdownAssets                      */
 /* ===================================================================== */
@@ -2480,11 +2502,13 @@ function initColourGenUi($root) {
             lines.push("  " + name + "-rgb: " + rgb.r + ", " + rgb.g + ", " + rgb.b + ";");
         });
         const css = ":root {\n" + lines.join("\n") + "\n}\n";
-        $form.find("#colour_css").html(clientCopyableBlockHtml({
+        const $box = $form.find("#colour_css");
+        $box.html(clientCopyableBlockHtml({
             label: "CSS variables",
             content: css,
             filename: (single ? prefix : prefix + "-palette") + ".css"
         }));
+        highlightCopyableBody($box.find(".copyable-body")[0], css, "css");
     }
 
     $form.on("click", "#colour_generate", generate);

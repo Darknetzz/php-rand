@@ -1302,6 +1302,15 @@ th.tablehead,
   text-overflow: ellipsis;
 }
 
+/* Syntax-highlighted copyable output (highlightCopyableBody in js/rand.js) */
+.copyable-body.copyable-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  word-break: normal;
+  padding: 0;
+  background: transparent !important;
+}
+
 /* Placeholder Data: keep large outputs scrollable */
 .fake-data-output .copyable-body {
   max-height: 480px;
