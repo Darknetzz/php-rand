@@ -48,9 +48,6 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
             </div>
         </div>
         <div class="dash-hero-actions">
-            <a href="<?= $e(DEMO_URL) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm <?= btnClass('secondary') ?>">
-                <?= icon("external-link") ?> Live demo
-            </a>
             <a href="https://github.com/Darknetzz/phprand" target="_blank" rel="noopener noreferrer" class="btn btn-sm <?= btnClass('secondary') ?>">
                 <?= icon("git-fork") ?> GitHub
             </a>

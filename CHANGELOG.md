@@ -39,7 +39,7 @@ All notable changes to this project are documented in this file.
 
 #### Dashboard
 
-- `modules/dashboard.php`: rewritten without inline styles. Facts are picked at random from `$dashFacts`.
+- `modules/dashboard.php`: rewritten without inline styles. The header has only a GitHub button; the Live demo link stays in the About modal. Facts are picked at random from `$dashFacts`.
 - `style.css`: `.dash-*` block (hero, what's-new strip, tiles, panels) with light-theme and `prefers-reduced-motion` handling. Tile colours come from `color-mix()` on `--dash-accent`.
 - `js/rand.js`: `recordRecentTool()` (called from `navigate()`) and `renderRecentTools()`, which builds the Recently used tiles from the sidebar links so tool names, icons and colours are defined only in `includes/navbar.php`.
 
