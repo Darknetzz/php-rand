@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file.
 - **Lucide 1.88.0** – The Lucide icon font is updated from 1.80.0 to [1.88.0](https://github.com/lucide-icons/lucide/releases/tag/1.88.0) (`index.php`, `test_random_buttons.html`). No icons were removed, so every icon in use still exists.
 - **axios 1.22.0** – The bundled `js/axios.min.js` is updated from 1.21.1 to [1.22.0](https://github.com/axios/axios/releases/tag/v1.22.0). The release has fixes for null or undefined request URLs and for stream cleanup in the fetch adapter, and no breaking changes.
 - **Dashboard redesign** – With the tools in the sidebar, the dashboard is now a short landing page (`modules/dashboard.php`): a compact header, a slim "New in vX" strip that opens the Changelog tab of the About modal, a **Recently used** row with the last six tools you opened (`rand.recentTools` in `localStorage`), and small "Why rand" and random "Did you know?" panels. The stat tiles, the outdated "Smart Random Data" card, the category link lists and the large disclaimer alert are gone.
+- **GitHub Releases from GitLab CI** – GitHub Actions are off for this repo, so the `.github/workflows` files are removed. Docker images were already published by GitLab CI; GitHub Releases for version tags are now created by a new `github-release` GitLab CI job (`scripts/publish-github-release.sh`), which waits for the push mirror to bring the tag to GitHub and uses the `[vX.Y.Z]` changelog section as notes.
 
 <details>
 <summary>📋 Detailed Changes (click to expand)</summary>
