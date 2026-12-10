@@ -1,5 +1,5 @@
-# Official PHP 8.5 + Apache; GMP is built via docker-php-ext-install (same role as php8.5-gmp on Debian).
-FROM php:8.5-apache
+# Official PHP 8.6 + Apache; GMP is built via docker-php-ext-install (same role as php8.6-gmp on Debian).
+FROM php:8.6-apache
 
 # php-rand version (set at build time via --build-arg PHP_RAND_VERSION=v1.2.5)
 ARG PHP_RAND_VERSION=dev
@@ -11,7 +11,7 @@ RUN printf '%s\n' '#!/bin/sh' 'echo "php-rand ${PHP_RAND_VERSION:-unknown}"' 'ex
 
 # Install system dependencies and common PHP extensions (adjust as needed).
 # CLIs for handlers: shellcheck (lint), openssh-client (ssh-keygen); curl for HEALTHCHECK.
-# PHP 8.5: OPcache is always built in and loaded; it is enabled via custom.ini below.
+# PHP 8.6: OPcache is always built in and loaded; it is enabled via custom.ini below.
 # Do not use docker-php-ext-install opcache (it fails).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -21,7 +21,7 @@ RUN apt-get update \
         shellcheck \
         python3 \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo pdo_mysql mysqli intl zip gd gmp \
+    && docker-php-ext-install pdo pdo_mysql mysqli intl zip gd gmp mbstring \
     && a2enmod rewrite headers expires \
     && rm -rf /var/lib/apt/lists/*
 
