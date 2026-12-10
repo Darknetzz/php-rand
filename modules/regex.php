@@ -80,7 +80,7 @@
 
                 <!-- Action Buttons -->
                 <div class="d-flex gap-3 flex-wrap">
-                    <?= submitBtn("regex", "action", "🔍 Test Regex", "search", "lg") ?>
+                    <?= submitBtn("regex", "action", "Test Regex", "search", "lg") ?>
                 </div>
             </form>
         </div>

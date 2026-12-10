@@ -5,14 +5,14 @@
 
 <!-- <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous"> -->
 <link rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.5/dist/css/tabler.min.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@1.80.0/font/lucide.css">
+  href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.1/dist/css/tabler.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@1.88.0/font/lucide.css">
 
 <script defer src="https://code.jquery.com/jquery-4.1.0.min.js"
     integrity="sha256-hjRvPkFLO1JGZFMXGrzdpG6TlsHDyjp4PQeqLWRcMzk=" crossorigin="anonymous"></script>
 <!-- <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script> -->
 <script defer
-  src="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.5/dist/js/tabler.min.js">
+  src="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.1/dist/js/tabler.min.js">
 </script>
 
 <!-- Marked / Highlight.js (e.g. markdown) are loaded on demand in js/rand.js -->
@@ -33,7 +33,7 @@
         require_once("includes/navbar.php");
     ?>
     <script>window.RAND_BTN_OUTLINE = <?= BTN_OUTLINE ? 'true' : 'false' ?>; window.RAND_LOREM_WORDS = <?= json_encode(lorem_words()) ?>;</script>
-    <br>
+    <main class="rand-main">
     <div class="container pt-5">
 
 
@@ -46,8 +46,8 @@ include_once("modules/dashboard.php");
 
         <!-------------------------------------------------------------------------------->
 
-    </div>
     </div> <!-- CONTAINER END -->
+    </main>
 
     <div class="modal fade" tabindex="-1" id="aboutModal" aria-labelledby="aboutModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">

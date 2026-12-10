@@ -745,6 +745,8 @@ function fake_data_fields(): array {
  */
 function submitBtn(string $value = "", string $name = "action", string $text = "Generate", string $icon = "dice", string $size = "lg") {
   $icon = ($icon == "dice") ? "<span class='dice'></span> " : icon($icon);
+  // The button already has an icon: drop a leading emoji from the label so it doesn't show two.
+  $text = preg_replace('/^[\x{1F000}-\x{1FFFF}\x{2600}-\x{27BF}]\x{FE0F}?\s*/u', '', $text);
   return '
     <button name="'.$name.'" value="'.$value.'" type="submit" class="genBtn btn btn-success btn-'.$size.' my-3">
       '.$icon.' '.$text.'

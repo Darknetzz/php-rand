@@ -3,7 +3,7 @@
     <div class="card card-primary">
         <h1 class="card-header">Colour Generator</h1>
         <div class="card-body">
-            <span class="description">Random colours or a 5-colour palette from a colour scheme. Lock the colours you like and re-roll the rest. Generated in your browser with <code>crypto.getRandomValues()</code>.</span>
+            <span class="description">Random colours or a 5-colour palette from a colour scheme. Lock the colours you like and re-roll the rest, then copy or download them as CSS variables. Generated in your browser with <code>crypto.getRandomValues()</code>.</span>
             <hr>
             <form id="colour_gen_form" data-no-random-buttons onsubmit="return false;">
                 <div class="row g-3 mb-3 align-items-end">
@@ -26,11 +26,16 @@
                             <option value="monochrome">Monochrome</option>
                         </select>
                     </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="colour_css_prefix">CSS variable prefix</label>
+                        <input type="text" id="colour_css_prefix" class="form-control" value="color" placeholder="color" autocomplete="off" spellcheck="false" maxlength="40">
+                    </div>
                 </div>
 
                 <button type="button" class="btn btn-lg <?= btnClass('primary') ?> mb-3" id="colour_generate"><?= icon("palette") ?> Generate</button>
 
                 <div class="colour-swatches" id="colour_swatches" aria-live="polite"></div>
+                <div class="mt-4" id="colour_css"></div>
             </form>
         </div>
     </div>

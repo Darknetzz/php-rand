@@ -96,7 +96,7 @@ $isSelected = static function(string $current, string $expected): string {
 
                 <!-- Action Buttons -->
                 <div class="d-flex gap-3 flex-wrap">
-                    <?= submitBtn("qrcode", "action", "📱 Generate QR Code", "qr-code", "lg") ?>
+                    <?= submitBtn("qrcode", "action", "Generate QR Code", "qr-code", "lg") ?>
                 </div>
             </form>
             <div class="text-muted text-center">

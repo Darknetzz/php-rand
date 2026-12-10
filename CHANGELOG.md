@@ -12,6 +12,51 @@ _Add entries here during development; rotate into a dated release section when t
 
 ---
 
+## [v1.7.0] (2026-12-10)
+
+### Major Features
+
+- **Sidebar navigation** – The top navbar and its category dropdowns are replaced by a left sidebar that lists every tool at once, grouped by category and sorted A–Z (`includes/navbar.php`). Each category has its own accent colour and tool count, and can be collapsed; collapsed groups are remembered in `localStorage` (`rand.navCollapsed`). A **filter box** at the top narrows the list as you type: press `/` anywhere to focus it, Enter opens the first match, Esc clears it. The current tool is highlighted and its group opens automatically. Settings, GitHub and About sit at the bottom. On screens narrower than 992px the sidebar folds into a top bar with a menu button and closes again after you pick a tool.
+- **Output box fix** – The Serialization output box no longer collapses to a narrow strip with a scrollbar in the middle; column-layout copyable outputs now fill their box (`style.css`, `modules/serialization.php`, `modules/markdown.php`).
+- **Colour Generator CSS export** – The Colour Generator shows the current colour or palette as a `:root` block of CSS variables under the swatches, with Copy and Download (`.css`) buttons. Each colour gets a hex variable (`--color-1: #65d27d;`) and an `-rgb` variable with its channels for `rgba()` (`--color-1-rgb: 101, 210, 125;`). The prefix can be changed in a new **CSS variable prefix** field, and the block updates when colours are re-rolled or locked. The CSS is syntax-highlighted with highlight.js, in the light or dark theme that matches the page (`modules/colour_gen.php`, `js/rand.js`, `style.css`).
+- **One icon per action button** – Tool action buttons (Generate Hash, Convert, Encrypt Data, …) no longer show an emoji next to their Lucide icon. `submitBtn()` in `includes/functions.php` now drops a leading emoji from the label, and the emoji are removed from the labels in 11 modules.
+- **Tabler 1.8.1** – Tabler core is updated from 1.7.5 to [1.8.1](https://github.com/tabler/tabler/releases/tag/%40tabler%2Fcore%401.8.1) (`index.php`, `test_*.html`). Since 1.8.0 some base colors (including success and warning) are a little darker.
+- **Lucide 1.88.0** – The Lucide icon font is updated from 1.80.0 to [1.88.0](https://github.com/lucide-icons/lucide/releases/tag/1.88.0) (`index.php`, `test_random_buttons.html`). No icons were removed, so every icon in use still exists.
+- **axios 1.22.0** – The bundled `js/axios.min.js` is updated from 1.21.1 to [1.22.0](https://github.com/axios/axios/releases/tag/v1.22.0). The release has fixes for null or undefined request URLs and for stream cleanup in the fetch adapter, and no breaking changes.
+- **Dashboard redesign** – With the tools in the sidebar, the dashboard is now a short landing page (`modules/dashboard.php`): a compact header, a slim "New in vX" strip that opens the Changelog tab of the About modal, a **Recently used** row with the last six tools you opened (`rand.recentTools` in `localStorage`), and small "Why rand" and random "Did you know?" panels. The stat tiles, the outdated "Smart Random Data" card, the category link lists and the large disclaimer alert are gone.
+- **GitHub Releases from GitLab CI** – GitHub Actions are off for this repo, so the `.github/workflows` files are removed. Docker images were already published by GitLab CI; GitHub Releases for version tags are now created by a new `github-release` GitLab CI job (`scripts/publish-github-release.sh`), which waits for the push mirror to bring the tag to GitHub and uses the `[vX.Y.Z]` changelog section as notes.
+- **PHP 8.6** – The Docker image is based on `php:8.6-apache`. The official PHP 8.6 images no longer build in mbstring, so it is now installed explicitly in the `Dockerfile`.
+
+<details>
+<summary>📋 Detailed Changes (click to expand)</summary>
+
+#### Navigation
+
+- `includes/navbar.php`: renders `<aside class="rand-sidebar">` instead of the Tabler top navbar. Categories in `$navbarItems` get a `color` key, and subitems are sorted with `strnatcasecmp` right after the array is defined, so everything iterating `$navbarItems` sees the same order. Links keep their `link` class, `id="nav…"` and `data-show`, and gain `data-name` / `data-search`.
+- `index.php`: page content sits in `<main class="rand-main">`, offset by the sidebar width; a stray closing `</div>` is removed.
+- `style.css`: new `.rand-sidebar` / `.rand-nav-*` block with light-theme colours and a mobile layout. The old absolutely positioned `.container` rule (which kept the scrollbar from pushing the top navbar) is replaced by normal page flow, and the fixed footer now starts after the sidebar.
+- `js/rand.js`: `initSidebarNav()`, `setSidebarActive()` (called from `navigate()` instead of the dropdown highlighting), `filterSidebarTools()` and `focusSidebarSearch()`.
+- `js/rand_ui_boot.js`: `applyNavbarTheme()` is removed; the sidebar takes its colours from `data-bs-theme`.
+
+#### Output boxes
+
+- `js/rand.js`: new `highlightCopyableBody(el, code, lang)` loads highlight.js on demand and highlights a copyable output in place, in the theme that matches the page. Copy still copies the plain text. `style.css` gives these outputs (`.copyable-code`) a monospace font and no theme background.
+- `js/rand.js`: new `clientCopyableBlockHtml()` builds a labelled output with Copy and Download buttons in the browser. The key generator outputs (`buildClientKeyOutput()`, `buildClientSshKeyOutput()`) use it instead of three copies of the same markup, which also fixes a mismatched quote in their Copy button's `style` attribute.
+
+- `style.css`: copyable output boxes in column layout (`.copyable-content.flex-column`) now stretch their body to the full width. They inherited `align-items: flex-start` from the row layout, so the Serialization output shrank to the width of its text and showed a scrollbar in the middle of the box.
+- `modules/serialization.php`: the empty-state placeholder is centred with flexbox instead of a 120px top padding, and the Input and Output headings line up.
+- `modules/markdown.php`: the Copy HTML button gets padding on all sides, so it no longer touches the top edge of the HTML output box.
+
+#### Dashboard
+
+- `modules/dashboard.php`: rewritten without inline styles. The header has only a GitHub button; the Live demo link stays in the About modal. Facts are picked at random from `$dashFacts`.
+- `style.css`: `.dash-*` block (hero, what's-new strip, tiles, panels) with light-theme and `prefers-reduced-motion` handling. Tile colours come from `color-mix()` on `--dash-accent`.
+- `js/rand.js`: `recordRecentTool()` (called from `navigate()`) and `renderRecentTools()`, which builds the Recently used tiles from the sidebar links so tool names, icons and colours are defined only in `includes/navbar.php`.
+
+</details>
+
+---
+
 ## [v1.6.0] (2026-11-25)
 
 ### Major Features

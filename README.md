@@ -81,7 +81,7 @@ A comprehensive collection of useful developer tools built with PHP and modern w
 
 ### Docker (Recommended)
 
-The published image and `Dockerfile` use **PHP 8.5** with **GMP**, **OpenSSH client** (`ssh-keygen`), and the extensions listed in the Dockerfile.
+The published image and `Dockerfile` use **PHP 8.6** with **GMP**, **OpenSSH client** (`ssh-keygen`), and the extensions listed in the Dockerfile.
 
 #### Pull from Docker Hub
 ```bash
@@ -122,13 +122,13 @@ docker run -d -p 12345:80 --name php-rand php-rand
 ### Manual Installation (Without Docker)
 
 Requirements:
-- PHP 8.5.12+ with extensions: mbstring, mcrypt, gd, yaml, xml, gmp
+- PHP 8.6+ with extensions: mbstring, mcrypt, gd, yaml, xml, gmp
 - Web server (Apache, Nginx, etc.) with PHP support
 - Composer (for dependency management)
 
 ```bash
 # Install system dependencies (Ubuntu/Debian)
-sudo apt install -y php8.5-common php8.5-mbstring php8.5-mcrypt php8.5-gd php8.5-yaml php8.5-xml php8.5-gmp
+sudo apt install -y php8.6-common php8.6-mbstring php8.6-mcrypt php8.6-gd php8.6-yaml php8.6-xml php8.6-gmp
 
 # Clone repository (assuming webroot is /var/www/html)
 cd /var/www/html
@@ -230,7 +230,7 @@ What it does:
 - sets `VERSION=vX.Y.Z` in `docker-image.config` so local Docker builds match the release
 - creates a release commit and annotated tag (`vX.Y.Z`; commit includes `CHANGELOG.md` and `docker-image.config`)
 - optionally pushes branch + tag after an explicit confirmation prompt
-- **GitHub Release:** after push, prompt (from `/dev/tty`) runs `gh release create` — default is **Y**.
+- **GitHub Release:** created by the `github-release` GitLab CI job when the version tag reaches GitHub through the push mirror (`scripts/publish-github-release.sh`). The local prompt (from `/dev/tty`) that runs `gh release create` is now optional; the CI job skips releases that already exist.
 - **Docker Hub / GHCR images:** publish via **GitLab CI** on `gitlab01` when the version tag is pushed there (see `.gitlab-ci.yml`). Optional local fallback prompt runs `./docker-pushimage.sh` — default is **Y** if you still want a local publish.
 - then prompts to **merge `dev` into `main` and push** (default **Y**) so the default branch matches the release line; override branch names with `RELEASE_BRANCH` / `MAIN_BRANCH` if needed
 - if you already pushed the tag but skipped those steps: `./scripts/release.sh 1.2.10 --publish-only` (includes the same `gh`, Docker, and merge prompts when run from `dev`)
@@ -239,7 +239,7 @@ What it does:
 
 **Primary (GitLab CI):** remote `ssh://git@gitlab01/kriss/php-rand.git` — push branch `dev` for rolling `:dev`/`:develop`, or a version tag (`vX.Y.Z`) for `:latest` + version tags. Set CI/CD variables `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and `GITHUB_TOKEN` (GHCR) on the GitLab project. Runner must allow Docker-in-Docker (privileged).
 
-**Local fallback** (optional; GitHub Actions Docker workflows stay unused):
+**Local fallback** (optional; GitHub Actions are not used):
 
 ```bash
 ./docker-pushimage.sh --dev                 # :dev + :develop (demo / tip of branch)
@@ -306,7 +306,7 @@ All functions include PHPDoc comments with descriptions, parameters, return type
 
 ## Architecture
 
-- **Backend:** PHP 8.5.12+ with modular design (Docker image: PHP 8.5)
+- **Backend:** PHP 8.6+ with modular design (Docker image: PHP 8.6)
 - **Frontend:** Vanilla JavaScript, jQuery, Bootstrap 5, Tabler UI
 - **Dependencies:** Composer-managed (minify utilities)
 - **Extensible:** Easy to add new tools by creating new modules

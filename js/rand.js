@@ -240,6 +240,28 @@ function ensureHighlightJsAssets(theme) {
     });
 }
 
+/**
+ * Syntax-highlight a copyable body in place with highlight.js (loaded on demand),
+ * using the theme that matches the page. The plain text stays as the fallback,
+ * and Copy still gets the plain text (copyToClipboard reads textContent).
+ */
+function highlightCopyableBody(el, code, lang) {
+    if (!el) {
+        return;
+    }
+    const theme = document.documentElement.getAttribute("data-bs-theme") === "light" ? "light" : "dark";
+    ensureHighlightJsAssets(theme).then(function() {
+        return ensureHighlightJsLanguage(lang);
+    }).then(function() {
+        // Skip if the output was re-rendered while highlight.js loaded.
+        if (!el.isConnected || el.textContent !== code || typeof hljs === "undefined" || !hljs.getLanguage(lang)) {
+            return;
+        }
+        el.innerHTML = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+        el.classList.add("hljs", "copyable-code");
+    });
+}
+
 /* ===================================================================== */
 /*                    FUNCTION: ensureMarkdownAssets                      */
 /* ===================================================================== */
@@ -1114,22 +1136,29 @@ function newClientCopyableElementId() {
     return "copy_cli_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
 }
 
+/**
+ * Labelled copyable output with Copy and Download buttons, built in the browser.
+ * @param {{label: string, content: string, filename: string}} item
+ */
+function clientCopyableBlockHtml(item) {
+    const copyId = newClientCopyableElementId();
+    const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(item.content);
+    return "<div style='margin-bottom:15px;'>"
+        + "<strong class='copyable-label'>" + htmlEscape(item.label) + "</strong>"
+        + "<div class='copyable-content'>"
+        + "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(item.content) + "</div>"
+        + "<div class='copyable-actions'>"
+        + "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;'>"
+        + "<i class='icon-copy'></i> Copy</button>"
+        + "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(item.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>"
+        + "<i class='icon-download'></i> Download " + htmlEscape(item.label)
+        + "</a></div></div></div>";
+}
+
 function buildClientKeyOutput(items, title) {
     let html = "<div class='card border-info mb-3'><h5 class='card-header'>" + htmlEscape(title) + "</h5><div class='card-body'>";
     items.forEach(function(item) {
-        const copyId = newClientCopyableElementId();
-        const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(item.content);
-        html += "<div style='margin-bottom:15px;'>";
-        html += "<strong class='copyable-label'>" + htmlEscape(item.label) + "</strong>";
-        html += "<div class='copyable-content'>";
-        html += "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(item.content) + "</div>";
-        html += "<div class='copyable-actions'>";
-        html += "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;\">";
-        html += "<i class='icon-copy'></i> Copy";
-        html += "</button>";
-        html += "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(item.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>";
-        html += "<i class='icon-download'></i> Download " + htmlEscape(item.label);
-        html += "</a></div></div></div>";
+        html += clientCopyableBlockHtml(item);
     });
     html += "</div></div>";
     return html;
@@ -1172,42 +1201,20 @@ function buildClientSshKeyOutput(slotItems, title) {
     let isFirst = true;
     presentPublic.forEach(function(slot) {
         const item = bySlot[slot];
-        const copyId = newClientCopyableElementId();
-        const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(item.content);
         let panelClass = "crypto-ssh-output-panel";
         if (publicCount > 1 && !isFirst) {
             panelClass += " d-none";
         }
         isFirst = false;
         panelsHtml += "<div class=\"" + panelClass + "\" data-format=\"" + htmlEscape(slot) + "\">";
-        panelsHtml += "<div style='margin-bottom:15px;'>";
-        panelsHtml += "<strong class='copyable-label'>" + htmlEscape(item.label) + "</strong>";
-        panelsHtml += "<div class='copyable-content'>";
-        panelsHtml += "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(item.content) + "</div>";
-        panelsHtml += "<div class='copyable-actions'>";
-        panelsHtml += "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;\">";
-        panelsHtml += "<i class='icon-copy'></i> Copy</button>";
-        panelsHtml += "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(item.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>";
-        panelsHtml += "<i class='icon-download'></i> Download " + htmlEscape(item.label);
-        panelsHtml += "</a></div></div></div></div>";
+        panelsHtml += clientCopyableBlockHtml(item) + "</div>";
     });
 
     let privateHtml = "";
     const priv = bySlot["private-pem"];
     if (priv) {
-        const copyId = newClientCopyableElementId();
-        const encoded = "data:text/plain;charset=utf-8," + encodeURIComponent(priv.content);
-        privateHtml = "<div class=\"crypto-ssh-private-block mt-3 pt-3 border-top border-secondary\">";
-        privateHtml += "<div style='margin-bottom:15px;'>";
-        privateHtml += "<strong class='copyable-label'>" + htmlEscape(priv.label) + "</strong>";
-        privateHtml += "<div class='copyable-content'>";
-        privateHtml += "<div class='copyable-body' id='" + htmlEscape(copyId) + "'>" + htmlEscape(priv.content) + "</div>";
-        privateHtml += "<div class='copyable-actions'>";
-        privateHtml += "<button type='button' class='btn btn-sm " + btnClass("light") + "' onclick=\"copyToClipboard('" + htmlEscape(copyId) + "', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;\">";
-        privateHtml += "<i class='icon-copy'></i> Copy</button>";
-        privateHtml += "<a class='btn " + btnClass("light") + " btn-sm' download='" + htmlEscape(priv.filename) + "' href='" + encoded + "' style='white-space: nowrap; border: 1px solid #e9ecef;'>";
-        privateHtml += "<i class='icon-download'></i> Download " + htmlEscape(priv.label);
-        privateHtml += "</a></div></div></div></div>";
+        privateHtml = "<div class=\"crypto-ssh-private-block mt-3 pt-3 border-top border-secondary\">"
+            + clientCopyableBlockHtml(priv) + "</div>";
     }
 
     return "<div class=\"card border-info mb-3 crypto-ssh-key-output-card\" data-crypto-ssh-output>"
@@ -1436,6 +1443,191 @@ function persistActiveModule(hashValue) {
     } catch (error) {
         // localStorage can be unavailable in privacy-restricted contexts.
     }
+}
+
+/* ===================================================================== */
+/*          Sidebar navigation (includes/navbar.php) + recent tools      */
+/* ===================================================================== */
+const RECENT_TOOLS_STORAGE_KEY = "rand.recentTools";
+const RECENT_TOOLS_MAX = 6;
+const NAV_COLLAPSED_STORAGE_KEY = "rand.navCollapsed";
+const SIDEBAR_MOBILE_MAX_WIDTH = 991.98;
+
+function readStoredList(key) {
+    try {
+        const list = JSON.parse(window.localStorage.getItem(key) || "[]");
+        return Array.isArray(list) ? list.filter(function(t) { return typeof t === "string"; }) : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+function writeStoredList(key, list) {
+    try {
+        window.localStorage.setItem(key, JSON.stringify(list));
+    } catch (error) {
+        // localStorage can be unavailable in privacy-restricted contexts.
+    }
+}
+
+function isSidebarMobile() {
+    return window.matchMedia("(max-width: " + SIDEBAR_MOBILE_MAX_WIDTH + "px)").matches;
+}
+
+function sidebarToolLink(moduleName) {
+    return $("#randSidebarNav .rand-nav-link").filter(function() { return this.dataset.show === moduleName; }).first();
+}
+
+function setSidebarActive(moduleName) {
+    $("#randSidebar .rand-nav-link.active").removeClass("active").removeAttr("aria-current");
+    const $link = sidebarToolLink(moduleName);
+    if (!$link.length) {
+        return;
+    }
+    $link.addClass("active").attr("aria-current", "page");
+    // Open the group for this visit without changing the saved collapsed state.
+    $link.closest(".rand-nav-group").removeClass("is-collapsed")
+        .find("[data-nav-group-toggle]").attr("aria-expanded", "true");
+    $link[0].scrollIntoView({ block: "nearest" });
+    // On small screens the sidebar is a dropdown; close it once a tool is picked.
+    if (isSidebarMobile()) {
+        $("#randSidebarBody").removeClass("show");
+        $(".rand-sidebar-toggler").attr("aria-expanded", "false");
+    }
+}
+
+function setNavGroupCollapsed($group, collapsed) {
+    $group.toggleClass("is-collapsed", collapsed)
+        .find("[data-nav-group-toggle]").attr("aria-expanded", collapsed ? "false" : "true");
+}
+
+function filterSidebarTools(query) {
+    const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
+    let anyVisible = false;
+    $("#randSidebarNav .rand-nav-group").each(function() {
+        let groupVisible = false;
+        $(this).find(".rand-nav-link").each(function() {
+            const haystack = this.dataset.search || "";
+            const match = words.every(function(w) { return haystack.indexOf(w) !== -1; });
+            this.parentElement.classList.toggle("d-none", !match);
+            groupVisible = groupVisible || match;
+        });
+        this.classList.toggle("d-none", !groupVisible);
+        anyVisible = anyVisible || groupVisible;
+    });
+    $("#randSidebarNav").toggleClass("is-filtering", words.length > 0);
+    $("#randSidebarNav .rand-nav-top").toggleClass("d-none", words.length > 0);
+    $("#navEmpty").toggleClass("d-none", anyVisible);
+}
+
+function recordRecentTool(moduleName) {
+    if (!moduleName || moduleName === "dashboard") {
+        return;
+    }
+    const list = readStoredList(RECENT_TOOLS_STORAGE_KEY).filter(function(t) { return t !== moduleName; });
+    list.unshift(moduleName);
+    writeStoredList(RECENT_TOOLS_STORAGE_KEY, list.slice(0, RECENT_TOOLS_MAX));
+}
+
+// Builds dashboard tiles from the sidebar links, so tool names, icons and colours live in navbar.php only.
+function renderRecentTools() {
+    const $recent = $("#dashRecent");
+    if (!$recent.length) {
+        return;
+    }
+    $recent.empty();
+    readStoredList(RECENT_TOOLS_STORAGE_KEY).forEach(function(tool) {
+        const $link = sidebarToolLink(tool);
+        if (!$link.length) {
+            return;
+        }
+        const accent = $link.closest(".rand-nav-group").data("accent") || "";
+        const $tile = $("<a>", { class: "link dash-tool", href: "#" + tool })
+            .css("--dash-accent", accent)
+            .append($("<span>", { class: "dash-tool-icon" }).append($link.find("i").first().clone()))
+            .append($("<span>", { class: "dash-tool-name", text: $link.data("name") || tool }));
+        $recent.append($tile);
+    });
+    $("#dashRecentEmpty").toggleClass("d-none", $recent.children().length > 0);
+}
+
+function focusSidebarSearch() {
+    const search = document.getElementById("navSearch");
+    if (!search) {
+        return;
+    }
+    if (isSidebarMobile()) {
+        $("#randSidebarBody").addClass("show");
+        $(".rand-sidebar-toggler").attr("aria-expanded", "true");
+    }
+    search.focus();
+    search.select();
+}
+
+function initSidebarNav() {
+    const collapsed = readStoredList(NAV_COLLAPSED_STORAGE_KEY);
+    $("#randSidebarNav .rand-nav-group").each(function() {
+        setNavGroupCollapsed($(this), collapsed.indexOf(this.dataset.group) !== -1);
+    });
+
+    $(document).on("click", "[data-nav-group-toggle]", function() {
+        const $group = $(this).closest(".rand-nav-group");
+        setNavGroupCollapsed($group, !$group.hasClass("is-collapsed"));
+        const groups = $("#randSidebarNav .rand-nav-group.is-collapsed").map(function() { return this.dataset.group; }).get();
+        writeStoredList(NAV_COLLAPSED_STORAGE_KEY, groups);
+    });
+
+    $(document).on("input", "#navSearch", function() {
+        filterSidebarTools(this.value);
+    });
+    $(document).on("keydown", "#navSearch", function(e) {
+        if (e.key === "Enter") {
+            const $first = $("#randSidebarNav .rand-nav-group:not(.d-none) li:not(.d-none) .rand-nav-link").first();
+            if ($first.length) {
+                e.preventDefault();
+                navigate($first.attr("href"));
+                this.value = "";
+                filterSidebarTools("");
+                this.blur();
+            }
+        } else if (e.key === "Escape") {
+            this.value = "";
+            filterSidebarTools("");
+            this.blur();
+        }
+    });
+    // "/" jumps to the tool filter unless the user is typing somewhere.
+    $(document).on("keydown", function(e) {
+        if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) {
+            return;
+        }
+        const el = document.activeElement;
+        if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) {
+            return;
+        }
+        e.preventDefault();
+        focusSidebarSearch();
+    });
+    // Dashboard tiles are built after the .link click handler is bound.
+    $(document).on("click", "#dashRecent .link, [data-focus-nav-search]", function(e) {
+        e.preventDefault();
+        if (this.hasAttribute("data-focus-nav-search")) {
+            focusSidebarSearch();
+        } else {
+            navigate($(this).attr("href"));
+        }
+    });
+    // "New in vX" strip opens the About modal on the Changelog tab.
+    $(document).on("click", "[data-open-changelog]", function() {
+        $("#aboutModal").one("shown.bs.modal", function() {
+            const tabBtn = document.getElementById("changelogTabBtn");
+            if (tabBtn) {
+                tabBtn.click();
+            }
+        });
+    });
+
+    renderRecentTools();
 }
 
 function getPreferredInitialModule() {
@@ -2289,9 +2481,38 @@ function initColourGenUi($root) {
                 }).join("")
                 + "</div></div>";
         }).join(""));
+        renderCss();
+    }
+
+    /** CSS custom property name prefix, e.g. "color" -> --color-1. */
+    function cssPrefix() {
+        const p = String($form.find("#colour_css_prefix").val() || "")
+            .trim().toLowerCase().replace(/^-+/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/-+$/, "");
+        return p || "color";
+    }
+
+    function renderCss() {
+        const prefix = cssPrefix();
+        const single = swatches.length === 1;
+        const lines = [];
+        swatches.forEach(function(s, i) {
+            const name = "--" + prefix + (single ? "" : "-" + (i + 1));
+            const rgb = hexToRgb(s.hex);
+            lines.push("  " + name + ": " + s.hex.toLowerCase() + ";");
+            lines.push("  " + name + "-rgb: " + rgb.r + ", " + rgb.g + ", " + rgb.b + ";");
+        });
+        const css = ":root {\n" + lines.join("\n") + "\n}\n";
+        const $box = $form.find("#colour_css");
+        $box.html(clientCopyableBlockHtml({
+            label: "CSS variables",
+            content: css,
+            filename: (single ? prefix : prefix + "-palette") + ".css"
+        }));
+        highlightCopyableBody($box.find(".copyable-body")[0], css, "css");
     }
 
     $form.on("click", "#colour_generate", generate);
+    $form.on("input", "#colour_css_prefix", renderCss);
     $form.on("change", "input[name='colour_mode']", function() {
         $form.find(".colour-scheme-field").toggleClass("d-none", mode() !== "palette");
         generate();
@@ -2808,31 +3029,17 @@ function navigate(to) {
     const normalizedTo = "#" + moduleName;
 
     persistActiveModule(normalizedTo);
+    recordRecentTool(moduleName);
+    if (moduleName === "dashboard") {
+        renderRecentTools();
+    }
     if (window.location.hash !== normalizedTo && !subtab) {
         history.replaceState(null, "", normalizedTo);
     } else if (subtab) {
         history.replaceState(null, "", "#" + moduleName + "/" + subtab);
     }
 
-    // Reset all navbar link states
-    const $navbarLinks = $(".navbar .nav-link, .navbar .dropdown-item.link");
-    $navbarLinks.removeClass("active link-success");
-
-    // Set direct (top-level) nav link active
-    const $navLink = $(`.link.nav-link[data-show='${moduleName}']`);
-    if ($navLink.length) {
-        $navLink.addClass("link-success active");
-    }
-
-    // Set dropdown item active and highlight its parent dropdown toggle
-    const $dropdownItem = $(`.dropdown-item.link[data-show='${moduleName}']`);
-    if ($dropdownItem.length) {
-        $dropdownItem.addClass("active");
-        $dropdownItem
-            .closest(".nav-item.dropdown")
-            .find("> .nav-link.dropdown-toggle")
-            .addClass("active link-success");
-    }
+    setSidebarActive(moduleName);
 
     const showTarget = function() {
         $(".content").hide();
@@ -3834,6 +4041,8 @@ $(document).ready(function() {
     /* ===================================================================== */
     /*                      Navigation (and hash check)                      */
     /* ===================================================================== */
+    initSidebarNav();
+
     var initialModule = getPreferredInitialModule();
     var initialModuleName = initialModule.replace('#', '');
     navigate(initialModule);

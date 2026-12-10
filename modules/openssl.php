@@ -83,8 +83,8 @@
 
                 <!-- Action Buttons -->
                 <div class="d-flex gap-3 flex-wrap">
-                    <?= submitBtn("encrypt", "tool", "🔒 Encrypt Data", "lock", "lg") ?>
-                    <?= submitBtn("decrypt", "tool", "🔓 Decrypt Data", "unlock", "lg") ?>
+                    <?= submitBtn("encrypt", "tool", "Encrypt Data", "lock", "lg") ?>
+                    <?= submitBtn("decrypt", "tool", "Decrypt Data", "unlock", "lg") ?>
                 </div>
             </form>
         </div>
