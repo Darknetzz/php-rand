@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
-_Add entries here during development; rotate into a dated release section when tagging._
+- **Release script for a GitLab-only origin** – `scripts/release.sh` pushes the branch and tag only to `origin` (the GitLab project; GitHub is a push mirror) and leaves the GitHub Release and Docker images to GitLab CI. The local `gh release create` and `docker-pushimage.sh` steps no longer prompt and only run with `CREATE_GH_RELEASE=1` / `PUBLISH_DOCKER=1`. `--publish-only` pushes the tag if `origin` lacks it, and a blocked push to `main` opens a GitLab merge request instead of a GitHub pull request (`MERGE_TO_MAIN_VIA_MR=1`). The changelog rotation now writes UTF-8 with LF line endings on Windows too. `scripts/publish-dev-latest.sh` moves the local `dev-latest` tag on `origin`.
 
 ---
 

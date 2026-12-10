@@ -2,7 +2,7 @@
 # Rolling "dev-latest" pre-release for the tip of `dev` (like jotty-android).
 #   - GitHub: deletes and recreates the dev-latest pre-release + tag at the commit (gh).
 #   - GitLab: force-moves the dev-latest tag and creates/updates the GitLab release
-#     (in CI with CI_JOB_TOKEN; locally only the tag is moved, via the `gitlab` remote).
+#     (in CI with CI_JOB_TOKEN; locally only the tag is moved, via the `origin` remote).
 # Notes: commit links, the :dev Docker image and the CHANGELOG [Unreleased] section.
 #
 # Usage:
@@ -10,7 +10,7 @@
 # Env:
 #   GH_TOKEN / GITHUB_TOKEN   GitHub token with contents:write on GH_REPO (CI; locally `gh auth` works)
 #   GH_REPO                   default Darknetzz/php-rand
-#   GITLAB_REMOTE             local fallback remote for the tag (default gitlab)
+#   GITLAB_REMOTE             local fallback remote for the tag (default origin, the GitLab project)
 #   WAIT_TIMEOUT              seconds to wait for GitHub `dev` to reach the commit (default 600)
 set -euo pipefail
 
@@ -33,7 +33,7 @@ cd "$REPO_ROOT"
 
 export GH_REPO="${GH_REPO:-Darknetzz/php-rand}"
 [[ -n "${GH_TOKEN:-}" || -z "${GITHUB_TOKEN:-}" ]] || export GH_TOKEN="$GITHUB_TOKEN"
-GITLAB_REMOTE="${GITLAB_REMOTE:-gitlab}"
+GITLAB_REMOTE="${GITLAB_REMOTE:-origin}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-600}"
 
 SHA="$(git rev-parse "${SHA:-HEAD}^{commit}")"
@@ -81,8 +81,9 @@ fi
 command -v gh >/dev/null || { echo "gh CLI required" >&2; exit 1; }
 gh api "repos/${GH_REPO}" --jq .full_name >/dev/null
 
-# The GitHub release must target a commit GitHub already has. `dev` is pushed to both remotes,
-# so wait for it; exit quietly if GitHub dev already moved past this commit (newer run publishes).
+# The GitHub release must target a commit GitHub already has. `dev` reaches GitHub through the
+# GitLab push mirror, so wait for it; exit quietly if GitHub dev already moved past this commit
+# (a newer run publishes).
 deadline=$((SECONDS + WAIT_TIMEOUT))
 while :; do
   remote="$(gh api "repos/${GH_REPO}/commits/dev" --jq .sha 2>/dev/null || true)"
@@ -93,7 +94,7 @@ while :; do
     exit 0
   fi
   if [[ $SECONDS -ge $deadline ]]; then
-    echo "Timed out waiting for GitHub dev = ${SHORT_SHA} (currently ${remote:-missing}). Push dev to origin too." >&2
+    echo "Timed out waiting for GitHub dev = ${SHORT_SHA} (currently ${remote:-missing}). Check the GitLab push mirror." >&2
     exit 1
   fi
   sleep 10
