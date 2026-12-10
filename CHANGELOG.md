@@ -8,6 +8,14 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
+_Add entries here during development; rotate into a dated release section when tagging._
+
+---
+
+## [v1.7.0] (2026-12-10)
+
+### Major Features
+
 - **Sidebar navigation** – The top navbar and its category dropdowns are replaced by a left sidebar that lists every tool at once, grouped by category and sorted A–Z (`includes/navbar.php`). Each category has its own accent colour and tool count, and can be collapsed; collapsed groups are remembered in `localStorage` (`rand.navCollapsed`). A **filter box** at the top narrows the list as you type: press `/` anywhere to focus it, Enter opens the first match, Esc clears it. The current tool is highlighted and its group opens automatically. Settings, GitHub and About sit at the bottom. On screens narrower than 992px the sidebar folds into a top bar with a menu button and closes again after you pick a tool.
 - **Output box fix** – The Serialization output box no longer collapses to a narrow strip with a scrollbar in the middle; column-layout copyable outputs now fill their box (`style.css`, `modules/serialization.php`, `modules/markdown.php`).
 - **Colour Generator CSS export** – The Colour Generator shows the current colour or palette as a `:root` block of CSS variables under the swatches, with Copy and Download (`.css`) buttons. Each colour gets a hex variable (`--color-1: #65d27d;`) and an `-rgb` variable with its channels for `rgba()` (`--color-1-rgb: 101, 210, 125;`). The prefix can be changed in a new **CSS variable prefix** field, and the block updates when colours are re-rolled or locked. The CSS is syntax-highlighted with highlight.js, in the light or dark theme that matches the page (`modules/colour_gen.php`, `js/rand.js`, `style.css`).
@@ -17,6 +25,7 @@ All notable changes to this project are documented in this file.
 - **axios 1.22.0** – The bundled `js/axios.min.js` is updated from 1.21.1 to [1.22.0](https://github.com/axios/axios/releases/tag/v1.22.0). The release has fixes for null or undefined request URLs and for stream cleanup in the fetch adapter, and no breaking changes.
 - **Dashboard redesign** – With the tools in the sidebar, the dashboard is now a short landing page (`modules/dashboard.php`): a compact header, a slim "New in vX" strip that opens the Changelog tab of the About modal, a **Recently used** row with the last six tools you opened (`rand.recentTools` in `localStorage`), and small "Why rand" and random "Did you know?" panels. The stat tiles, the outdated "Smart Random Data" card, the category link lists and the large disclaimer alert are gone.
 - **GitHub Releases from GitLab CI** – GitHub Actions are off for this repo, so the `.github/workflows` files are removed. Docker images were already published by GitLab CI; GitHub Releases for version tags are now created by a new `github-release` GitLab CI job (`scripts/publish-github-release.sh`), which waits for the push mirror to bring the tag to GitHub and uses the `[vX.Y.Z]` changelog section as notes.
+- **PHP 8.6** – The Docker image is based on `php:8.6-apache`. The official PHP 8.6 images no longer build in mbstring, so it is now installed explicitly in the `Dockerfile`.
 
 <details>
 <summary>📋 Detailed Changes (click to expand)</summary>
