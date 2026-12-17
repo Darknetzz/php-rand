@@ -2766,6 +2766,15 @@ function copyable_table_html(string $caption, array $rows): string {
 }
 
 /**
+ * CSS colour for a number on a log scale: green at or below $low, through yellow and
+ * orange, to red at or above $high.
+ */
+function size_scale_color(int|float $value, int|float $low, int|float $high): string {
+  $t = $value <= $low ? 0.0 : ($value >= $high ? 1.0 : log($value / $low) / log($high / $low));
+  return 'hsl(' . round(140 * (1 - $t)) . ' 80% 52%)';
+}
+
+/**
  * Help text for all tools (includes/data/module_help.php), keyed by module name.
  * @return array<string, string>
  */

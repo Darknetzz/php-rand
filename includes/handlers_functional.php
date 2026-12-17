@@ -1564,6 +1564,23 @@ function handle_levenshtein(array $req): string {
 }
 
 /**
+ * Green-to-red log scales for the Token Calculator's headline numbers, [low, high].
+ * Roughly in step: ~4 characters and ~0.75 words per token, ~100 tokens per paragraph.
+ */
+const TOKEN_CALC_SCALES = [
+    'tokens' => [100, 100_000],
+    'characters' => [400, 400_000],
+    'words' => [75, 75_000],
+    'paragraphs' => [1, 1_000],
+];
+
+/** Inline style that colours a headline number by its size (TOKEN_CALC_SCALES). */
+function token_calc_number_style(int $value, string $kind): string {
+    [$low, $high] = TOKEN_CALC_SCALES[$kind];
+    return ' style="--num-color: ' . size_scale_color($value, $low, $high) . '"';
+}
+
+/**
  * Token calculator: token counts (tiktoken), cost estimates and context-window usage per LLM.
  * Model list and prices: includes/data/llm_models.php
  */
@@ -1621,7 +1638,7 @@ function handle_token_calc(array $req): string {
     $heroId = 'tc_' . uniqid();
     $body = '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
-        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number">' . ($fallback ? '≈ ' : '') . number_format($headline) . '</span>'
+        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number"' . token_calc_number_style($headline, 'tokens') . '>' . ($fallback ? '≈ ' : '') . number_format($headline) . '</span>'
         . '<span class="d-none" id="' . $heroId . '">' . $headline . '</span>'
         . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy token count" onclick="copyToClipboard(\'' . $heroId . '\', this)"><i class="icon-copy"></i></button></div>'
         . '<div class="token-calc-hero-label">tokens <span class="text-muted">(o200k_base)</span></div>'
@@ -1822,16 +1839,16 @@ function handle_token_generate(array $req): string {
     } else {
         $sub .= ' · estimate: ' . number_format($res['tokens']) . ' in ' . $h($model['encoding']) . ' × ' . $h($model['factor']) . ', as Count shows it';
     }
-    $stat = fn(int $value, string $label): string => '<div class="token-gen-stat"><span class="token-calc-hero-number">' . number_format($value) . '</span>'
+    $stat = fn(int $value, string $kind, string $label): string => '<div class="token-gen-stat"><span class="token-calc-hero-number"' . token_calc_number_style($value, $kind) . '>' . number_format($value) . '</span>'
         . '<div class="token-calc-hero-label">' . $label . '</div></div>';
     $paragraphs = count(preg_split('/\n\s*\n/', trim($res['text'])) ?: []);
 
     return '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
         . '<div class="token-gen-stats">'
-        . $stat(mb_strlen($res['text'], 'UTF-8'), 'characters')
-        . $stat((int) preg_match_all('/\S+/u', $res['text']), 'words')
-        . $stat($paragraphs, $paragraphs === 1 ? 'paragraph' : 'paragraphs')
+        . $stat(mb_strlen($res['text'], 'UTF-8'), 'characters', 'characters')
+        . $stat((int) preg_match_all('/\S+/u', $res['text']), 'words', 'words')
+        . $stat($paragraphs, 'paragraphs', $paragraphs === 1 ? 'paragraph' : 'paragraphs')
         . '</div>'
         . '<div class="token-calc-hero-sub text-muted">' . $sub . '</div>'
         . '</div>'

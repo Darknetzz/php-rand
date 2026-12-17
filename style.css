@@ -750,13 +750,9 @@ th.tablehead,
   word-break: normal;
   overflow-wrap: anywhere;
 }
-/* Text & Data accent (includes/navbar.php) */
+/* Coloured by size: --num-color from size_scale_color(); Text & Data orange as fallback */
 .token-calc-hero-number {
-  color: #f76707;
-  background: linear-gradient(135deg, #f76707, #fab005);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--num-color, #f76707);
 }
 .token-calc-hero-label {
   font-size: 1.1rem;

@@ -7,7 +7,7 @@
 return [
     'token_calc' => <<<'HTML'
 <h3 class="h5">Result</h3>
-<p>The big number is the <code>o200k_base</code> token count, with a Claude estimate below it. <strong>Details</strong> (open by default) has all counts and the cost and context per model.</p>
+<p>The big number is the <code>o200k_base</code> token count, with a Claude estimate below it. Its colour goes from green to red as the text grows (red is around 100,000 tokens). <strong>Details</strong> (open by default) has all counts and the cost and context per model.</p>
 <ul>
     <li><strong>All</strong>, <strong>Anthropic</strong> and <strong>OpenAI</strong> show only those models; <strong>Models</strong> picks single models, with <strong>Select all</strong> / <strong>Select none</strong>.</li>
     <li>The cheapest model among those shown is marked. Your selection and whether Details is open are remembered in this browser.</li>
@@ -36,7 +36,7 @@ return [
 <p>OpenAI GPT-5.x counts are exact (tiktoken <code>o200k_base</code>). Counts marked &asymp; are estimates: Claude has no public offline tokenizer, and the GPT-6 encoding is not published.</p>
 <p>Line breaks are counted as <code>\n</code>, the way a prompt is usually sent, although the browser submits them as <code>\r\n</code>.</p>
 <h3 class="h5 mt-4">Generate</h3>
-<p>The <strong>Generate</strong> tab works the other way round: enter a number of tokens and pick a model, and it writes lorem ipsum of that length (up to 100,000 tokens).</p>
+<p>The <strong>Generate</strong> tab works the other way round: enter a number of tokens and pick a model, and it writes lorem ipsum of that length (up to 100,000 tokens). The result shows how many characters, words and paragraphs that is, coloured by size the same way.</p>
 <ul>
     <li>GPT-5.x: the text is exactly that many tokens.</li>
     <li>Claude and GPT-6: the text is sized so the Count tab shows the same &asymp; number for that model. It is still an estimate of what the real tokenizer would count.</li>
