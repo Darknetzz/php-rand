@@ -708,3 +708,35 @@ function relative_time_format_instant(DateTimeImmutable $dt): array {
         'unix_ms' => (string) ($dt->getTimestamp() * 1000),
     ];
 }
+
+/**
+ * Count tokens with a tiktoken encoding (o200k_base, cl100k_base, ...).
+ * Vocab files are shipped in includes/data/tiktoken/ so nothing is downloaded at runtime.
+ * Returns null if the encoder cannot be loaded.
+ */
+function llm_token_count(string $text, string $encoding): ?int {
+    static $provider = null;
+    static $cache = [];
+    if ($text === '') {
+        return 0;
+    }
+    $key = $encoding . ':' . md5($text);
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+    try {
+        if ($provider === null) {
+            $provider = new \Yethee\Tiktoken\EncoderProvider();
+            $provider->setVocabCache(__DIR__ . '/data/tiktoken');
+        }
+        return $cache[$key] = count($provider->get($encoding)->encode($text));
+    } catch (\Throwable $e) {
+        error_log('llm_token_count(' . $encoding . '): ' . $e->getMessage());
+        return null;
+    }
+}
+
+/** Rough fallback when no encoder is available: ~4 characters per token. */
+function llm_token_estimate(string $text): int {
+    return (int) ceil(mb_strlen($text, 'UTF-8') / 4);
+}

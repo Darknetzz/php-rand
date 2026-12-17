@@ -49,6 +49,9 @@ define("PASSPHRASE_SYMBOLS", "!@#$%^&*?=+");
 # Levenshtein: max characters per string (O(m×n) pure-PHP UTF-8 implementation)
 define("LEVENSHTEIN_MAX_CHARS", 1000);
 
+# Token calculator: max input bytes (tiktoken BPE in pure PHP)
+define("TOKEN_CALC_MAX_BYTES", 2000000);
+
 # Encoding
 ini_set('default_charset', 'UTF-8');
 mb_internal_encoding('UTF-8');

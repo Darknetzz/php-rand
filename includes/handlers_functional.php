@@ -35,6 +35,7 @@ function getHandlerRegistry(): array {
         'minify' => 'handle_minify',
         'metaphone' => 'handle_metaphone',
         'levenshtein' => 'handle_levenshtein',
+        'token_calc' => 'handle_token_calc',
         'diff' => 'handle_diff',
         'serialization' => 'handle_serialization',
         'spinwheel' => 'handle_spinwheel',
@@ -1522,6 +1523,85 @@ function handle_levenshtein(array $req): string {
     $body = '<p class="lead mb-2"><strong>Distance:</strong> ' . (int) $dist . '</p>';
     $body .= '<p class="text-muted small mb-0">Costs used — insertion: ' . $ins . ', replacement: ' . $rep . ', deletion: ' . $del . '</p>';
     return formatOutput($body);
+}
+
+/**
+ * Token calculator: token counts (tiktoken), cost estimates and context-window usage per LLM.
+ * Model list and prices: includes/data/llm_models.php
+ */
+function handle_token_calc(array $req): string {
+    $text = (string) req_get($req, 'token_text', '');
+    $outTokens = max(0, req_int($req, 'token_output', 0));
+    $calls = max(1, req_int($req, 'token_calls', 1));
+    if ($text === '') {
+        return formatOutput('Enter some text to count.', type: 'warning');
+    }
+    if (!mb_check_encoding($text, 'UTF-8')) {
+        return formatOutput('Input must be valid UTF-8 text.', type: 'danger');
+    }
+    if (strlen($text) > TOKEN_CALC_MAX_BYTES) {
+        return formatOutput('Input must be at most ' . number_format(TOKEN_CALC_MAX_BYTES) . ' bytes.', type: 'warning');
+    }
+
+    $data = require __DIR__ . '/data/llm_models.php';
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $money = fn(float $v) => '$' . ($v > 0 && $v < 0.01 ? number_format($v, 6) : number_format($v, 4));
+
+    $counts = [];
+    $fallback = false;
+    foreach (['o200k_base', 'cl100k_base'] as $enc) {
+        $counts[$enc] = llm_token_count($text, $enc);
+        if ($counts[$enc] === null) {
+            $counts[$enc] = llm_token_estimate($text);
+            $fallback = true;
+        }
+    }
+
+    $words = preg_match_all('/\S+/u', $text);
+    $lines = substr_count(str_replace(["\r\n", "\r"], "\n", $text), "\n") + 1;
+    $summary = [
+        'Characters' => number_format(mb_strlen($text, 'UTF-8')),
+        'Bytes' => number_format(strlen($text)),
+        'Words' => number_format((int) $words),
+        'Lines' => number_format($lines),
+        'Tokens (o200k_base)' => number_format($counts['o200k_base']),
+        'Tokens (cl100k_base)' => number_format($counts['cl100k_base']),
+    ];
+
+    $rows = '';
+    foreach ($data['models'] as $m) {
+        $base = $counts[$m['encoding']] ?? $counts['o200k_base'];
+        $tokens = (int) round($base * $m['factor']);
+        $exact = $m['exact'] && !$fallback;
+        $inCost = $tokens * $calls * $m['in'] / 1_000_000;
+        $outCost = $outTokens * $calls * $m['out'] / 1_000_000;
+        $pct = ($tokens + $outTokens) / $m['context'] * 100;
+        $bar = $pct > 100 ? 'bg-danger' : ($pct > 80 ? 'bg-warning' : 'bg-success');
+        $rows .= '<tr>'
+            . '<td><strong>' . $h($m['label']) . '</strong><br><small class="text-muted">' . $h($m['id']) . ' · $' . $h(number_format($m['in'], 2)) . ' / $' . $h(number_format($m['out'], 2)) . ' per MTok</small></td>'
+            . '<td class="text-end">' . ($exact ? '' : '≈ ') . number_format($tokens) . '</td>'
+            . '<td class="text-end">' . $money($inCost) . '</td>'
+            . '<td class="text-end">' . $money($outCost) . '</td>'
+            . '<td class="text-end"><strong>' . $money($inCost + $outCost) . '</strong></td>'
+            . '<td style="min-width:140px;"><div class="progress" role="progressbar" aria-valuenow="' . (int) min(100, $pct) . '" aria-valuemin="0" aria-valuemax="100" style="height:1rem;">'
+            . '<div class="progress-bar ' . $bar . '" style="width:' . number_format(min(100, $pct), 2, '.', '') . '%"></div></div>'
+            . '<small class="text-muted">' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '% of ' . $h(number_format($m['context'])) . '</small></td>'
+            . '</tr>';
+    }
+
+    $body = copyable_table_html('Text', $summary);
+    $body .= '<div class="table-responsive mt-3"><table class="table table-dark table-striped table-hover align-middle mb-0 small" style="border: 1px solid #334155;">'
+        . '<caption class="text-start fw-bold" style="caption-side: top; color: var(--bs-body-color);">Cost per model'
+        . ($calls > 1 ? ' (× ' . number_format($calls) . ' calls)' : '') . '</caption>'
+        . '<thead><tr><th>Model</th><th class="text-end">Input tokens</th><th class="text-end">Input</th><th class="text-end">Output (' . number_format($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
+        . '<tbody>' . $rows . '</tbody></table></div>';
+    $notes = '≈ = estimate. Claude has no public offline tokenizer, and the GPT-6 encoding is not published, so those counts are derived from o200k_base. '
+        . 'Prices are standard-tier list prices as of ' . $data['as_of'] . ' and exclude caching, batch and long-context rates.';
+    if ($fallback) {
+        $notes = 'Tokenizer unavailable: all counts are rough estimates (~4 chars/token). ' . $notes;
+    }
+    $body .= '<p class="text-muted small mt-2 mb-0">' . $h($notes) . '</p>';
+    return $body;
 }
 
 /**

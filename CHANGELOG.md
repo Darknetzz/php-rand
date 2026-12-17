@@ -9,6 +9,19 @@ All notable changes to this project are documented in this file.
 ### Major Features
 
 - **Release script for a GitLab-only origin** – `scripts/release.sh` pushes the branch and tag only to `origin` (the GitLab project; GitHub is a push mirror) and leaves the GitHub Release and Docker images to GitLab CI. The local `gh release create` and `docker-pushimage.sh` steps no longer prompt and only run with `CREATE_GH_RELEASE=1` / `PUBLISH_DOCKER=1`. `--publish-only` pushes the tag if `origin` lacks it, and a blocked push to `main` opens a GitLab merge request instead of a GitHub pull request (`MERGE_TO_MAIN_VIA_MR=1`). The changelog rotation now writes UTF-8 with LF line endings on Windows too. `scripts/publish-dev-latest.sh` moves the local `dev-latest` tag on `origin`.
+- **Token Calculator** – New tool under Text & Data (`modules/token_calc.php`). Paste a prompt to see characters, words, lines and token counts, plus the input, output and total cost and the share of the context window it fills for current Claude and OpenAI models. Expected output tokens and a number of calls can be entered. OpenAI GPT-5.x counts are exact (tiktoken `o200k_base`); Claude and GPT-6 counts are marked as estimates, since their tokenizers are not published.
+
+<details>
+<summary>📋 Detailed Changes (click to expand)</summary>
+
+#### Token Calculator
+
+- New dependency `yethee/tiktoken` 1.1.1. The `o200k_base` and `cl100k_base` vocab files ship in `includes/data/tiktoken/` (checksums verified by the library), so tokens are counted offline.
+- `includes/tooling_helpers.php`: `llm_token_count()` (cached tiktoken provider) and `llm_token_estimate()` (~4 chars/token fallback when the encoder cannot load).
+- `includes/data/llm_models.php`: models, prices per MTok, context windows, encoding and estimate factor, with an "as of" date shown under the results.
+- `includes/handlers_functional.php`: `handle_token_calc()` (action `token_calc`); input capped by `TOKEN_CALC_MAX_BYTES` in `includes/config.php`.
+
+</details>
 
 ---
 

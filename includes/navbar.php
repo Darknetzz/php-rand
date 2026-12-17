@@ -212,6 +212,11 @@ $navbarItems = [
                 "formalName" => "Brainfuck Converter",
                 "icon"       => icon('code')
             ],
+            "token_calc" => [
+                "name"       => "token_calc",
+                "formalName" => "Token Calculator",
+                "icon"       => icon('coins')
+            ],
         ],
     ],
     "math" => [
