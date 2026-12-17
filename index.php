@@ -25,6 +25,10 @@
 <!--In the <head>-->
 
 <title>Rand</title>
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="theme-color" content="#111111">
 
 <body class="theme-dark">
     <script src="js/rand_ui_boot.js"></script>

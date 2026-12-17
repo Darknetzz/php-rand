@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">
+  <!-- php-rand favicon: dice mark from images/logo.svg -->
+  <rect x="14" y="14" width="332" height="332" rx="56" fill="#111111" stroke="#22c55e" stroke-width="28"/>
+  <g fill="#22c55e">
+    <circle cx="104" cy="104" r="38"/>
+    <circle cx="256" cy="104" r="38"/>
+    <circle cx="180" cy="180" r="38"/>
+    <circle cx="104" cy="256" r="38"/>
+    <circle cx="256" cy="256" r="38"/>
+  </g>
+</svg>
