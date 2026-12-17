@@ -6,7 +6,13 @@
  */
 return [
     'token_calc' => <<<'HTML'
-<h3 class="h5">Expected output tokens</h3>
+<h3 class="h5">Result</h3>
+<p>The big number is the <code>o200k_base</code> token count, with a Claude estimate below it. Open <strong>Details</strong> for all counts and the cost and context per model.</p>
+<ul>
+    <li><strong>All</strong>, <strong>Anthropic</strong> and <strong>OpenAI</strong> show only those models; <strong>Models</strong> picks single models, with <strong>Select all</strong> / <strong>Select none</strong>.</li>
+    <li>The cheapest model among those shown is marked. Your selection and whether Details is open are remembered in this browser.</li>
+</ul>
+<h3 class="h5 mt-4">Expected output tokens</h3>
 <p>How many tokens you expect the model to write back. Output usually costs 5&ndash;6&times; as much as input, so this changes the total a lot.</p>
 <ul>
     <li>The <strong>Output</strong> column is this number &times; the model's output price.</li>
@@ -16,7 +22,7 @@ return [
 <h3 class="h5 mt-4">Number of calls</h3>
 <p>How many times you send this prompt, for example once per document in a batch, or per request per day.</p>
 <ul>
-    <li>Input and output cost are both multiplied by it, and the table caption shows &ldquo;&times; N calls&rdquo;.</li>
+    <li>Input and output cost are both multiplied by it, and the table heading shows &ldquo;&times; N calls&rdquo;.</li>
     <li>The <strong>Context</strong> bar is <em>not</em> multiplied: each call fills the window separately.</li>
 </ul>
 <h3 class="h5 mt-4">Example</h3>

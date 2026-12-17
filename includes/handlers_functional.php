@@ -1594,43 +1594,99 @@ function handle_token_calc(array $req): string {
         }
     }
 
-    $words = preg_match_all('/\S+/u', $text);
+    $words = (int) preg_match_all('/\S+/u', $text);
+    $chars = mb_strlen($text, 'UTF-8');
     $lines = substr_count(str_replace(["\r\n", "\r"], "\n", $text), "\n") + 1;
-    $summary = [
-        'Characters' => number_format(mb_strlen($text, 'UTF-8')),
-        'Bytes' => number_format(strlen($text)),
-        'Words' => number_format((int) $words),
-        'Lines' => number_format($lines),
-        'Tokens (o200k_base)' => number_format($counts['o200k_base']),
-        'Tokens (cl100k_base)' => number_format($counts['cl100k_base']),
-    ];
-
-    $rows = '';
+    $headline = $counts['o200k_base'];
+    $claudeFactor = 1.0;
     foreach ($data['models'] as $m) {
-        $base = $counts[$m['encoding']] ?? $counts['o200k_base'];
-        $tokens = (int) round($base * $m['factor']);
-        $exact = $m['exact'] && !$fallback;
-        $inCost = $tokens * $calls * $m['in'] / 1_000_000;
-        $outCost = $outTokens * $calls * $m['out'] / 1_000_000;
-        $pct = ($tokens + $outTokens) / $m['context'] * 100;
-        $bar = $pct > 100 ? 'bg-danger' : ($pct > 80 ? 'bg-warning' : 'bg-success');
-        $rows .= '<tr>'
-            . '<td><strong>' . $h($m['label']) . '</strong><br><small class="text-muted">' . $h($m['id']) . ' · $' . $h(number_format($m['in'], 2)) . ' / $' . $h(number_format($m['out'], 2)) . ' per MTok</small></td>'
-            . '<td class="text-end">' . ($exact ? '' : '≈ ') . number_format($tokens) . '</td>'
-            . '<td class="text-end">' . $money($inCost) . '</td>'
-            . '<td class="text-end">' . $money($outCost) . '</td>'
-            . '<td class="text-end"><strong>' . $money($inCost + $outCost) . '</strong></td>'
-            . '<td style="min-width:140px;"><div class="progress" role="progressbar" aria-valuenow="' . (int) min(100, $pct) . '" aria-valuemin="0" aria-valuemax="100" style="height:1rem;">'
-            . '<div class="progress-bar ' . $bar . '" style="width:' . number_format(min(100, $pct), 2, '.', '') . '%"></div></div>'
-            . '<small class="text-muted">' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '% of ' . $h(number_format($m['context'])) . '</small></td>'
-            . '</tr>';
+        if ($m['provider'] === 'Anthropic') {
+            $claudeFactor = $m['factor'];
+            break;
+        }
     }
 
-    $body = copyable_table_html('Text', $summary);
-    $body .= '<div class="table-responsive mt-3"><table class="table table-dark table-striped table-hover align-middle mb-0 small" style="border: 1px solid #334155;">'
-        . '<caption class="text-start fw-bold" style="caption-side: top; color: var(--bs-body-color);">Cost per model'
-        . ($calls > 1 ? ' (× ' . number_format($calls) . ' calls)' : '') . '</caption>'
-        . '<thead><tr><th>Model</th><th class="text-end">Input tokens</th><th class="text-end">Input</th><th class="text-end">Output (' . number_format($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
+    // Stat tile: formatted value, raw value copied by the button.
+    $tile = function (string $label, int $value) use ($h): string {
+        $id = 'tc_' . uniqid();
+        return '<div class="token-calc-tile"><div class="token-calc-tile-label">' . $h($label) . '</div>'
+            . '<div class="token-calc-tile-value">' . number_format($value)
+            . '<span class="d-none" id="' . $id . '">' . $value . '</span>'
+            . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy ' . $h($label) . '" onclick="copyToClipboard(\'' . $id . '\', this)"><i class="icon-copy"></i></button>'
+            . '</div></div>';
+    };
+
+    $heroId = 'tc_' . uniqid();
+    $body = '<div class="token-calc-result">'
+        . '<div class="token-calc-hero">'
+        . '<div class="token-calc-hero-value">' . ($fallback ? '≈ ' : '') . number_format($headline)
+        . '<span class="d-none" id="' . $heroId . '">' . $headline . '</span>'
+        . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy token count" onclick="copyToClipboard(\'' . $heroId . '\', this)"><i class="icon-copy"></i></button></div>'
+        . '<div class="token-calc-hero-label">tokens <span class="text-muted">(o200k_base)</span></div>'
+        . '<div class="token-calc-hero-sub text-muted">≈ ' . number_format((int) round($headline * $claudeFactor)) . ' Claude (est.) · '
+        . number_format($chars) . ' chars · ' . number_format($words) . ' words</div>'
+        . '</div>';
+
+    $body .= '<details class="token-calc-details"><summary>Details: counts, cost and context per model</summary>';
+    $body .= '<div class="token-calc-tiles">'
+        . $tile('Characters', $chars) . $tile('Bytes', strlen($text)) . $tile('Words', $words)
+        . $tile('Lines', $lines) . $tile('Tokens o200k', $counts['o200k_base']) . $tile('Tokens cl100k', $counts['cl100k_base'])
+        . '</div>';
+
+    // Group models by provider, keeping data order.
+    $groups = [];
+    foreach ($data['models'] as $m) {
+        $groups[$m['provider']][] = $m;
+    }
+
+    $filter = '<div class="token-calc-filter" role="group" aria-label="Filter models">'
+        . '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="">All</button>';
+    $menu = '';
+    foreach ($groups as $provider => $models) {
+        $filter .= '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="' . $h($provider) . '">' . $h($provider) . '</button>';
+        $menu .= '<li><h6 class="dropdown-header">' . $h($provider) . '</h6></li>';
+        foreach ($models as $m) {
+            $menu .= '<li><label class="dropdown-item token-calc-model-check"><input type="checkbox" class="form-check-input me-2" value="' . $h($m['id']) . '" checked> ' . $h($m['label']) . '</label></li>';
+        }
+    }
+    $filter .= '<div class="dropdown">'
+        . '<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">Models</button>'
+        . '<ul class="dropdown-menu token-calc-model-menu">'
+        . '<li class="d-flex gap-2 px-3 pb-2"><button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-tc-select="all">Select all</button>'
+        . '<button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-tc-select="none">Select none</button></li>'
+        . $menu . '</ul></div></div>';
+
+    $rows = '';
+    foreach ($groups as $provider => $models) {
+        $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '"><th colspan="6">' . $h($provider) . '</th></tr>';
+        foreach ($models as $m) {
+            $base = $counts[$m['encoding']] ?? $counts['o200k_base'];
+            $tokens = (int) round($base * $m['factor']);
+            $exact = $m['exact'] && !$fallback;
+            $inCost = $tokens * $calls * $m['in'] / 1_000_000;
+            $outCost = $outTokens * $calls * $m['out'] / 1_000_000;
+            $total = $inCost + $outCost;
+            $pct = ($tokens + $outTokens) / $m['context'] * 100;
+            $bar = $pct > 100 ? 'bg-danger' : ($pct > 80 ? 'bg-warning' : 'bg-success');
+            $rows .= '<tr class="token-calc-row" data-model="' . $h($m['id']) . '" data-provider="' . $h($provider) . '" data-total="' . $h(sprintf('%.10F', $total)) . '">'
+                . '<td title="' . $h($m['id']) . '"><strong>' . $h($m['label']) . '</strong> <span class="token-calc-cheapest badge text-bg-success d-none">cheapest</span>'
+                . '<div class="text-muted token-calc-price">$' . $h(number_format($m['in'], 2)) . ' / $' . $h(number_format($m['out'], 2)) . ' per MTok</div></td>'
+                . '<td class="text-end">' . ($exact ? '' : '≈ ') . number_format($tokens) . '</td>'
+                . '<td class="text-end">' . $money($inCost) . '</td>'
+                . '<td class="text-end">' . $money($outCost) . '</td>'
+                . '<td class="text-end"><strong>' . $money($total) . '</strong></td>'
+                . '<td class="token-calc-context" title="' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '% of ' . $h(number_format($m['context'])) . ' tokens">'
+                . '<div class="progress" role="progressbar" aria-label="Context used" aria-valuenow="' . (int) min(100, $pct) . '" aria-valuemin="0" aria-valuemax="100">'
+                . '<div class="progress-bar ' . $bar . '" style="width:' . number_format(min(100, $pct), 2, '.', '') . '%"></div></div>'
+                . '<small class="text-muted">' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '%</small></td>'
+                . '</tr>';
+        }
+    }
+    $rows .= '<tr class="token-calc-empty d-none"><td colspan="6" class="text-center text-muted">No models selected.</td></tr>';
+
+    $body .= '<div class="token-calc-table-head"><strong>Cost per model' . ($calls > 1 ? ' (× ' . number_format($calls) . ' calls)' : '') . '</strong>' . $filter . '</div>';
+    $body .= '<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 small token-calc-table">'
+        . '<thead><tr><th>Model</th><th class="text-end">Input tok</th><th class="text-end">Input</th><th class="text-end">Output (' . number_format($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>';
     $notes = '≈ = estimate. Claude has no public offline tokenizer, and the GPT-6 encoding is not published, so those counts are derived from o200k_base. '
         . 'Prices are standard-tier list prices as of ' . $data['as_of'] . ' and exclude caching, batch and long-context rates.';
@@ -1638,7 +1694,7 @@ function handle_token_calc(array $req): string {
         $notes = 'Tokenizer unavailable: all counts are rough estimates (~4 chars/token). ' . $notes;
     }
     $body .= '<p class="text-muted small mt-2 mb-0">' . $h($notes) . '</p>';
-    return $body;
+    return $body . '</details></div>';
 }
 
 /**

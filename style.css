@@ -715,6 +715,135 @@ th.tablehead,
   color: inherit;
 }
 
+/* Token Calculator result */
+.token-calc-hero {
+  text-align: center;
+  padding: 0.5rem 0 1rem;
+}
+.token-calc-hero-value {
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.token-calc-hero-label {
+  font-size: 1.1rem;
+}
+.token-calc-hero-sub {
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
+}
+.token-calc-copy {
+  background: none;
+  border: 0;
+  padding: 0 0.25rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.token-calc-hero-value .token-calc-copy {
+  font-size: 1.1rem;
+}
+.token-calc-copy:hover {
+  color: var(--bs-body-color);
+}
+.token-calc-details {
+  border-top: 1px solid var(--bs-border-color);
+  padding-top: 0.75rem;
+}
+.token-calc-details > summary {
+  cursor: pointer;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+  margin-bottom: 0.75rem;
+}
+.token-calc-details > summary:hover {
+  color: var(--bs-body-color);
+}
+.token-calc-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+@media (max-width: 575.98px) {
+  .token-calc-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.token-calc-tile {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.6rem;
+}
+.token-calc-tile-label {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+}
+.token-calc-tile-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.token-calc-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.token-calc-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.token-calc-model-menu {
+  max-height: 60vh;
+  overflow-y: auto;
+  min-width: 15rem;
+}
+.token-calc-model-check {
+  cursor: pointer;
+}
+.token-calc-table td,
+.token-calc-table th {
+  font-variant-numeric: tabular-nums;
+}
+.token-calc-table .table-group-header th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--bs-secondary-color);
+  background: rgba(148, 163, 184, 0.08);
+}
+.token-calc-table td:first-child {
+  white-space: nowrap;
+}
+.token-calc-table td,
+.token-calc-table th {
+  font-size: 0.85rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+.token-calc-price {
+  font-size: 0.75rem;
+}
+.token-calc-context {
+  min-width: 110px;
+}
+.token-calc-context .progress {
+  height: 0.35rem;
+  margin-bottom: 0.15rem;
+}
+
 /* ---------- Appearance: light theme (paired with data-bs-theme + theme-light on body) ---------- */
 [data-bs-theme="light"] body.theme-light {
   background-color: #f1f5f9;

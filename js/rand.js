@@ -78,6 +78,9 @@ function showData(obj, data) {
         if (obj.find(".crypto-ssh-key-output-card").length) {
             initSshKeyOutputFormatUi(obj);
         }
+        obj.find(".token-calc-result").each(function() {
+            initTokenCalcResult($(this));
+        });
     } else {
         data = data.replace(/<(.|\n)*?>/g, '');
         obj.val(data.trim());
@@ -3136,6 +3139,88 @@ function loadModuleHelp(moduleName) {
 // The button opens the modal itself (data-bs-toggle); this fills in the title and text.
 $(document).on("click", ".module-help-btn", function() {
     loadModuleHelp($(this).attr("data-module"));
+});
+
+/* ===================================================================== */
+/*          Token Calculator: model filter + details state               */
+/* ===================================================================== */
+// Hidden model ids are stored, so models added later show by default.
+const TOKEN_CALC_HIDDEN_STORAGE_KEY = "rand.tokenCalcHidden";
+const TOKEN_CALC_DETAILS_STORAGE_KEY = "rand.tokenCalcDetailsOpen";
+
+function applyTokenCalcFilter($result) {
+    const hidden = readStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY);
+    const $rows = $result.find(".token-calc-row");
+    let cheapest = null;
+    $rows.each(function() {
+        const show = hidden.indexOf(this.dataset.model) === -1;
+        $(this).toggleClass("d-none", !show).find(".token-calc-cheapest").addClass("d-none");
+        if (show && (cheapest === null || parseFloat(this.dataset.total) < parseFloat(cheapest.dataset.total))) {
+            cheapest = this;
+        }
+    });
+    if (cheapest !== null && $rows.not(".d-none").length > 1) {
+        $(cheapest).find(".token-calc-cheapest").removeClass("d-none");
+    }
+    $result.find(".table-group-header").each(function() {
+        const provider = this.dataset.provider;
+        const any = $rows.filter(function() { return this.dataset.provider === provider && !$(this).hasClass("d-none"); }).length > 0;
+        $(this).toggleClass("d-none", !any);
+    });
+    $result.find(".token-calc-empty").toggleClass("d-none", cheapest !== null);
+    $result.find(".token-calc-model-check input").each(function() {
+        this.checked = hidden.indexOf(this.value) === -1;
+    });
+    // Highlight the provider button that matches the selection exactly.
+    $result.find("[data-tc-provider]").each(function() {
+        const provider = this.dataset.tcProvider;
+        const match = $rows.toArray().every(function(row) {
+            const visible = hidden.indexOf(row.dataset.model) === -1;
+            return visible === (provider === "" || row.dataset.provider === provider);
+        });
+        $(this).toggleClass("active", match);
+    });
+}
+
+function setTokenCalcHidden($result, hidden) {
+    writeStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY, hidden);
+    applyTokenCalcFilter($result);
+}
+
+function initTokenCalcResult($result) {
+    let open = false;
+    try { open = window.localStorage.getItem(TOKEN_CALC_DETAILS_STORAGE_KEY) === "1"; } catch (e) {}
+    // "toggle" does not bubble, so bind it on the element itself.
+    $result.find(".token-calc-details").prop("open", open).on("toggle", function() {
+        try { window.localStorage.setItem(TOKEN_CALC_DETAILS_STORAGE_KEY, this.open ? "1" : "0"); } catch (e) {}
+    });
+    applyTokenCalcFilter($result);
+}
+
+$(document).on("click", ".token-calc-result [data-tc-provider]", function() {
+    const $result = $(this).closest(".token-calc-result");
+    const provider = this.dataset.tcProvider;
+    const hidden = $result.find(".token-calc-row").filter(function() {
+        return provider !== "" && this.dataset.provider !== provider;
+    }).map(function() { return this.dataset.model; }).get();
+    setTokenCalcHidden($result, hidden);
+});
+
+$(document).on("click", ".token-calc-result [data-tc-select]", function() {
+    const $result = $(this).closest(".token-calc-result");
+    const hidden = this.dataset.tcSelect === "none"
+        ? $result.find(".token-calc-row").map(function() { return this.dataset.model; }).get()
+        : [];
+    setTokenCalcHidden($result, hidden);
+});
+
+$(document).on("change", ".token-calc-model-check input", function() {
+    const $result = $(this).closest(".token-calc-result");
+    const hidden = readStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY).filter(function(id) { return id !== this.value; }, this);
+    if (!this.checked) {
+        hidden.push(this.value);
+    }
+    setTokenCalcHidden($result, hidden);
 });
 
 /* ===================================================================== */
