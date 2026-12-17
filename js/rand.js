@@ -3899,9 +3899,10 @@ $(document).ready(function() {
 
         // Set clicked button as form value
         if (clickedGenBtn.length) {
-            var name = clickedGenBtn.length ? clickedGenBtn.attr("name") : "";
-            var value = clickedGenBtn.length ? clickedGenBtn.attr("value") : "";
-            if (name != "action" && name != "") {
+            var name = clickedGenBtn.attr("name") || "";
+            var value = clickedGenBtn.attr("value") || "";
+            // A button without a name must not reach setFormVal(), whose default name is "action".
+            if (name !== "" && name !== "action") {
                 setFormVal(form, name, value);
             }
         }
