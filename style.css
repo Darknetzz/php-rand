@@ -1813,3 +1813,16 @@ th.tablehead,
     transition: none;
   }
 }
+
+/* Tool help button (js/rand.js addModuleHelpButton), right-aligned in the tool's header */
+.has-module-help {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.module-help-btn {
+  margin-left: auto;
+  line-height: 1;
+}

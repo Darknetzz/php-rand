@@ -2742,3 +2742,17 @@ function copyable_table_html(string $caption, array $rows): string {
   }
   return $html . '</tbody></table></div>';
 }
+
+/**
+ * Help text for all tools (includes/data/module_help.php), keyed by module name.
+ * @return array<string, string>
+ */
+function module_help_all(): array {
+  static $help = null;
+  return $help ??= require __DIR__ . '/data/module_help.php';
+}
+
+/** Help HTML for one tool, or null when it has none. */
+function module_help_html(string $module): ?string {
+  return module_help_all()[$module] ?? null;
+}

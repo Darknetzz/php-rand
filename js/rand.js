@@ -3058,6 +3058,7 @@ function navigate(to) {
         initSyntaxHighlightUi($(normalizedTo));
         initResultHistoryUi($(normalizedTo));
         refreshClientCryptoGeneratorUi($(normalizedTo));
+        addModuleHelpButton($(normalizedTo), moduleName);
     };
 
     if ($(normalizedTo).length) {
@@ -3076,6 +3077,66 @@ function navigate(to) {
             $("#error").html("<br>" + message).show();
         });
 }
+
+/* ===================================================================== */
+/*                     Tool help (shared #moduleHelpModal)                */
+/* ===================================================================== */
+const moduleHelpCache = {};
+
+function moduleHelpTitles() {
+    const raw = $("#moduleHelpModal").attr("data-help-titles") || "{}";
+    try {
+        return JSON.parse(raw);
+    } catch (e) {
+        return {};
+    }
+}
+
+/** Add a ? button to the tool's header when includes/data/module_help.php has text for it. */
+function addModuleHelpButton($scope, moduleName) {
+    if (!$scope || !$scope.length || !moduleHelpTitles()[moduleName] || $scope.find(".module-help-btn").length) {
+        return;
+    }
+    const $header = $scope.find(".card-header, .calc-header, h1").first();
+    if (!$header.length) {
+        return;
+    }
+    const $btn = $("<button>", {
+        type: "button",
+        class: "btn btn-sm btn-outline-secondary module-help-btn",
+        title: "Help",
+        "aria-label": "Help for this tool",
+        "data-module": moduleName,
+        "data-bs-toggle": "modal",
+        "data-bs-target": "#moduleHelpModal",
+        html: "<i class='icon-circle-question-mark' style='font-size: 1.5rem;' aria-hidden='true'></i>"
+    });
+    $header.addClass("has-module-help").append($btn);
+}
+
+function loadModuleHelp(moduleName) {
+    const $modal = $("#moduleHelpModal");
+    const $body = $modal.find(".module-help-body");
+    $modal.find(".module-help-title").text((moduleHelpTitles()[moduleName] || "Tool") + " help");
+    if (moduleHelpCache[moduleName]) {
+        $body.html(moduleHelpCache[moduleName]);
+        return;
+    }
+    $body.html(buildLoadingHtml("Loading help..."));
+    $.get("module_help.php", { module: moduleName })
+        .done(function(html) {
+            moduleHelpCache[moduleName] = html;
+            $body.html(html);
+        })
+        .fail(function(xhr) {
+            $body.html(xhr && xhr.responseText ? xhr.responseText : "<div class='alert alert-danger'>Could not load help.</div>");
+        });
+}
+
+// The button opens the modal itself (data-bs-toggle); this fills in the title and text.
+$(document).on("click", ".module-help-btn", function() {
+    loadModuleHelp($(this).attr("data-module"));
+});
 
 /* ===================================================================== */
 /*                         FUNCTION: loadModule                           */

@@ -9,12 +9,20 @@ All notable changes to this project are documented in this file.
 ### Major Features
 
 - **Release script for a GitLab-only origin** – `scripts/release.sh` pushes the branch and tag only to `origin` (the GitLab project; GitHub is a push mirror) and leaves the GitHub Release and Docker images to GitLab CI. The local `gh release create` and `docker-pushimage.sh` steps no longer prompt and only run with `CREATE_GH_RELEASE=1` / `PUBLISH_DOCKER=1`. `--publish-only` pushes the tag if `origin` lacks it, and a blocked push to `main` opens a GitLab merge request instead of a GitHub pull request (`MERGE_TO_MAIN_VIA_MR=1`). The changelog rotation now writes UTF-8 with LF line endings on Windows too. `scripts/publish-dev-latest.sh` moves the local `dev-latest` tag on `origin`.
-- **Token Calculator** – New tool under Text & Data (`modules/token_calc.php`). Paste a prompt to see characters, words, lines and token counts, plus the input, output and total cost and the share of the context window it fills for current Claude and OpenAI models. Expected output tokens and a number of calls can be entered. OpenAI GPT-5.x counts are exact (tiktoken `o200k_base`); Claude and GPT-6 counts are marked as estimates, since their tokenizers are not published. A **?** button in the card header opens a help modal that explains the options with a worked example.
+- **Token Calculator** – New tool under Text & Data (`modules/token_calc.php`). Paste a prompt to see characters, words, lines and token counts, plus the input, output and total cost and the share of the context window it fills for current Claude and OpenAI models. Expected output tokens and a number of calls can be entered. OpenAI GPT-5.x counts are exact (tiktoken `o200k_base`); Claude and GPT-6 counts are marked as estimates, since their tokenizers are not published.
+- **Help for every tool** – Each tool now has a **?** button in its header that opens a help modal explaining its options, defaults, limits and quirks, often with a worked example. The text for all 49 tools lives in one file, `includes/data/module_help.php`; a tool without an entry gets no button.
 - **Fix: tools with an unnamed submit button** – Submitting Levenshtein Distance, Diff, the Token Calculator or another tool whose submit button has no `name` sent an empty `action`, which failed with "No handler found for action ''". `js/rand.js` now only adds the clicked button's value when the button has a name.
 - **Dependency updates** – Tabler 1.8.4, Lucide icons 1.94.0, marked 18.4.2, highlight.js 11.13.0 and `symfony/yaml` 8.2.2.
 
 <details>
 <summary>📋 Detailed Changes (click to expand)</summary>
+
+#### Tool help
+
+- `includes/data/module_help.php`: help HTML per tool, keyed by module name. `module_help_all()` / `module_help_html()` in `includes/functions.php`.
+- `module_help.php`: returns one tool's help (404 when it has none).
+- `index.php`: one shared `#moduleHelpModal`; its `data-help-titles` lists the tools that have help, with their sidebar names.
+- `js/rand.js`: `addModuleHelpButton()` runs when a tool is shown and adds the button to the tool's first `.card-header`, `.calc-header` or `h1`; `loadModuleHelp()` fills the modal and caches the text. Styles in `style.css` (`.has-module-help`, `.module-help-btn`).
 
 #### Token Calculator
 
