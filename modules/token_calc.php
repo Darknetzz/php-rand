@@ -2,7 +2,7 @@
     <div class="card card-primary">
         <h1 class="card-header d-flex align-items-center justify-content-between">
             Token Calculator
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#tokenCalcHelpModal" title="How the options work" aria-label="How the options work"><?= icon("circle-question-mark") ?></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#tokenCalcHelpModal" title="How the options work" aria-label="How the options work"><?= icon("circle-question-mark", 1.5, margin: 0) ?></button>
         </h1>
         <div class="card-body">
             <p class="text-muted mb-4">Count LLM tokens in a prompt, estimate what it costs per model and see how much of each model's context window it fills. OpenAI GPT-5.x counts are exact (tiktoken <code>o200k_base</code>); Claude and GPT-6 counts are estimates.</p>
