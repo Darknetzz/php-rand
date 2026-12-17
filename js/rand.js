@@ -143,7 +143,7 @@ function loadStyleOnce(href) {
 /* ===================================================================== */
 /*                    Highlight.js (shared CDN helpers)                   */
 /* ===================================================================== */
-const HLJS_VERSION = "11.12.0";
+const HLJS_VERSION = "11.13.0";
 const HLJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/" + HLJS_VERSION;
 const HLJS_THEME_STORAGE_KEY = "randSyntaxHighlightTheme";
 const HLJS_ALL_LANGUAGE_IDS = [
@@ -267,7 +267,7 @@ function highlightCopyableBody(el, code, lang) {
 /* ===================================================================== */
 function ensureMarkdownAssets() {
     return $.when(
-        loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.3.0/lib/marked.umd.js"),
+        loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js"),
         ensureHighlightJsAssets("dark")
     );
 }
