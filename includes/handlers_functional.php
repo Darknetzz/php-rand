@@ -347,7 +347,7 @@ function handle_stringgen(array $req): string {
     }
 
     $output = "<hr>";
-    $output .= rng_source_notice($cryptoSafe ? null : 'array_rand()');
+    $output .= rng_source_notice($cryptoSafe ? null : 'mt_rand()');
     foreach ($results as $string) {
         $output .= output_copyable($string);
     }
@@ -602,6 +602,25 @@ function handle_base(array $req): string {
  *                   'split' (optional), 'delimiter', 'chunklength'
  * @return string Formatted HTML with conversion result or error message
  */
+/**
+ * "01001000 01101001" -> "4869". Space-separated groups are bytes (each padded to 8 bits);
+ * one unbroken run is left-padded to a whole number of bytes.
+ */
+function binhex_bits_to_hex(string $bits): string {
+    $groups = preg_split('/\s+/', trim($bits), -1, PREG_SPLIT_NO_EMPTY);
+    if (count($groups) === 1) {
+        $run = $groups[0];
+        $groups = str_split(str_pad($run, (int) ceil(strlen($run) / 8) * 8, '0', STR_PAD_LEFT), 8);
+    }
+    $hex = '';
+    foreach ($groups as $group) {
+        foreach (str_split(str_pad($group, (int) ceil(strlen($group) / 8) * 8, '0', STR_PAD_LEFT), 8) as $byte) {
+            $hex .= str_pad(dechex(bindec($byte)), 2, '0', STR_PAD_LEFT);
+        }
+    }
+    return $hex;
+}
+
 function handle_hex(array $req): string {
     // Validate tool selection
     $allowedTools = ['bin2hex', 'hex2bin', 'ip2hex', 'hex2ip'];
@@ -634,24 +653,32 @@ function handle_hex(array $req): string {
     $output = '';
     
     if ($tool == 'bin2hex') {
-        $output = bin2hex($input);
+        // Bits ("01001000 01101001") become hex per byte; any other input is hex-encoded as text bytes.
+        $output = preg_match('/^[01\s]+$/', $input) ? binhex_bits_to_hex($input) : bin2hex($input);
         if ($split) {
             $output = chunk_split($output, $chunkLength, $delimiter);
             $output = rtrim($output, $delimiter);
         }
     } 
     elseif ($tool == 'hex2bin') {
-        $input = preg_replace('/[^a-zA-Z0-9]/', '', $input);
+        $input = preg_replace('/^0x|[^a-zA-Z0-9]/', '', $input);
         if (!ctype_xdigit($input) || (strlen($input) % 2) != 0) {
             return formatOutput("Input must only include hexadecimal and have an even length.", type: "danger");
         }
-        $output = hex2bin($input);
+        $bytes = hex2bin($input);
+        $bits = array_map(fn($byte) => str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT), str_split($bytes));
+        $output = implode($split ? $delimiter : ' ', $bits);
+        if (mb_check_encoding($bytes, 'UTF-8') && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $bytes)) {
+            $output .= "\n\nAs text: " . $bytes;
+        }
     }
     elseif ($tool == 'ip2hex') {
         $input = str_replace(" ", "", $input);
         if (strpos($input, ",") !== false) {
             $ips = explode(",", $input);
-            $output = implode("<br>", array_map(fn($ip) => ip2hex($ip, $split, $delimiter), $ips));
+            // Several IPs: one per line with "Add line breaks", otherwise comma-separated.
+            $separator = req_bool($req, 'linebreak') ? "\n" : ", ";
+            $output = implode($separator, array_map(fn($ip) => ip2hex($ip, $split, $delimiter), array_filter($ips, fn($ip) => $ip !== '')));
         } else {
             $output = ip2hex($input, $split, $delimiter);
         }
@@ -997,51 +1024,61 @@ function handle_openssl(array $req): string {
         $cipher = 'aes-256-cbc';
     }
 
-    $validCiphers = openssl_get_cipher_methods();
-    if (!in_array($cipher, $validCiphers)) {
+    if (!in_array($cipher, openssl_tool_ciphers(), true)) {
         return formatOutput("Cipher `" . htmlspecialchars($cipher ?? 'null') . "` is not supported.", type: "danger");
     }
 
     $warnings = '';
 
-    // Generate IV if not provided (store as hex for display)
-    $ivHex = $iv;
-    if (empty($iv)) {
-        $ivlen = openssl_cipher_iv_length($cipher);
-        if ($ivlen === false || $ivlen <= 0) {
-            return formatOutput("Failed to determine IV length for cipher `" . htmlspecialchars($cipher) . "`.", type: "danger");
+    // IV: hex. Ciphers without an IV (ECB, SIV) take none; otherwise a random one is made when empty.
+    $ivlen = openssl_cipher_iv_length($cipher);
+    if ($ivlen === false) {
+        return formatOutput("Failed to determine IV length for cipher `" . htmlspecialchars($cipher) . "`.", type: "danger");
+    }
+    $ivHex = trim((string) $iv);
+    if ($ivlen === 0) {
+        if ($ivHex !== '') {
+            $warnings .= formatOutput("Cipher `" . htmlspecialchars($cipher) . "` uses no IV, so the IV you entered is ignored.", type: "warning");
         }
-        $ivHex = bin2hex(openssl_random_pseudo_bytes($ivlen));
+        $ivHex = '';
+    } elseif ($ivHex === '') {
+        if ($tool === 'decrypt') {
+            return formatOutput("Enter the IV that was used to encrypt the data.", type: "danger");
+        }
+        $ivHex = bin2hex(random_bytes($ivlen));
         $warnings .= formatOutput("No IV specified, using random IV: $ivHex", type: "warning");
-    } else {
-        // Validate that provided IV is a valid hex string
-        if (!ctype_xdigit($ivHex)) {
-            return formatOutput("Invalid IV format. IV must be a valid hexadecimal string (0-9, a-f, A-F).", type: "danger");
-        }
-        // Validate IV length matches cipher requirement
-        $ivlen = openssl_cipher_iv_length($cipher);
-        if ($ivlen !== false && strlen($ivHex) !== ($ivlen * 2)) {
-            return formatOutput("Invalid IV length. For cipher '$cipher', IV must be exactly " . ($ivlen * 2) . " hexadecimal characters (" . $ivlen . " bytes).", type: "danger");
-        }
+    } elseif (!ctype_xdigit($ivHex)) {
+        return formatOutput("Invalid IV format. IV must be a valid hexadecimal string (0-9, a-f, A-F).", type: "danger");
+    } elseif (strlen($ivHex) !== $ivlen * 2) {
+        return formatOutput("Invalid IV length. For cipher '$cipher', IV must be exactly " . ($ivlen * 2) . " hexadecimal characters (" . $ivlen . " bytes).", type: "danger");
     }
+    $ivBinary = $ivHex === '' ? '' : hex2bin($ivHex);
 
-    // Convert hex IV to binary for openssl functions
-    $ivBinary = hex2bin($ivHex);
-    if ($ivBinary === false) {
-        return formatOutput("Invalid IV format. IV must be a valid hex string.", type: "danger");
-    }
-
-    if (empty($key)) {
-        $warnings .= formatOutput("No key specified, <b>this is unsafe</b>.", type: "warning");
+    // Key: used as raw bytes (OpenSSL pads or cuts it to the cipher's key length).
+    if ($key === '') {
+        if ($tool === 'decrypt') {
+            return formatOutput("Enter the key that was used to encrypt the data.", type: "danger");
+        }
+        $keyLength = openssl_cipher_key_length($cipher) ?: 32;
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        for ($i = 0; $i < $keyLength; $i++) {
+            $key .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        $warnings .= formatOutput("No key specified, using random key: <code>" . htmlspecialchars($key) . "</code>. Keep it: you need it to decrypt.", type: "warning");
     }
 
     $result = match($tool) {
-        'encrypt' => openssl_encrypt($string, $cipher, $key, iv: $ivBinary),
-        'decrypt' => openssl_decrypt($string, $cipher, $key, iv: $ivBinary),
+        'encrypt' => openssl_tool_encrypt($string, $cipher, $key, $ivBinary),
+        'decrypt' => openssl_tool_decrypt($string, $cipher, $key, $ivBinary),
         default => ''
     };
 
-    if (empty($result)) {
+    if ($result === false) {
+        return $warnings . formatOutput($tool === 'decrypt'
+            ? "Decryption failed: check the key, IV, cipher and input."
+            : "Encryption failed for cipher `" . htmlspecialchars($cipher) . "`.", type: "danger");
+    }
+    if ($result === '') {
         $result = "[empty]";
     }
 
@@ -3383,6 +3420,8 @@ function handle_regex(array $req): string {
     if (req_bool($req, 'multiline')) {
         $flags .= 'm';
     }
+    // Global (g): list and replace every match; off = only the first one (JavaScript-style).
+    $global = req_bool($req, 'global');
     
     // Remove delimiters if present (e.g., /pattern/ or #pattern#)
     $pattern = trim($pattern);
@@ -3392,7 +3431,8 @@ function handle_regex(array $req): string {
         $pattern = $matches[2];
         // Merge flags if provided in pattern
         if (!empty($matches[3])) {
-            $existingFlags = str_replace('g', '', $matches[3]); // Remove 'g' as PHP doesn't use it
+            $global = $global || str_contains($matches[3], 'g');
+            $existingFlags = str_replace('g', '', $matches[3]); // PCRE has no g flag: handled by $global
             $flags = implode('', array_unique(str_split($flags . $existingFlags)));
         }
     }
@@ -3400,9 +3440,8 @@ function handle_regex(array $req): string {
     // Add flags to pattern (PHP style: add flags at the end)
     $delim = $delimiter ?: '/';
     // Escape delimiter in pattern if it matches
-    if (strpos($pattern, $delim) !== false && $delim !== '/') {
-        $pattern = str_replace($delim, '\\' . $delim, $pattern);
-    }
+    // Escape delimiter characters that are not escaped yet (e.g. a bare "a/b").
+    $pattern = preg_replace('/(?<!\\\\)' . preg_quote($delim, '/') . '/', '\\\\' . $delim, $pattern);
     $fullPattern = $delim . $pattern . $delim . $flags;
     
     $output = "<div style='font-family: monospace;'>";
@@ -3419,6 +3458,10 @@ function handle_regex(array $req): string {
             // Invalid regex
             $error = error_get_last();
             return formatOutput("Invalid regular expression pattern. Error: " . htmlspecialchars($error['message'] ?? 'Unknown error'), type: "danger");
+        }
+        if (!$global && $matchCount > 1) {
+            $allMatches = array_slice($allMatches, 0, 1);
+            $matchCount = 1;
         }
         
         // Display results
@@ -3475,7 +3518,7 @@ function handle_regex(array $req): string {
             // Show replacement if provided
             if (!empty($replacement)) {
                 try {
-                    $replaced = preg_replace($fullPattern, $replacement, $testString);
+                    $replaced = preg_replace($fullPattern, $replacement, $testString, $global ? -1 : 1);
                     if ($replaced !== null) {
                         $output .= "<div style='margin-bottom: 20px; padding: 15px; background: rgba(255, 193, 7, 0.1); border-radius: 0.5rem; border-left: 4px solid #ffc107;'>";
                         $output .= "<h5 style='margin-bottom: 10px;'>Replacement Result:</h5>";
@@ -5737,7 +5780,8 @@ function handle_csr_generate(array $req): string {
         return formatOutput("Unable to load generated private key for CSR creation.", type: "danger");
     }
 
-    $csr = openssl_csr_new($dn, $privateHandle, ['digest_alg' => 'sha256']);
+    // Ed25519 signs without a separate digest; OpenSSL rejects sha256 for it ("invalid digest").
+    $csr = openssl_csr_new($dn, $privateHandle, ['digest_alg' => $algorithm === 'ed25519' ? 'null' : 'sha256']);
     if ($csr === false) {
         return formatOutput("Unable to generate CSR with provided subject fields.", type: "danger");
     }

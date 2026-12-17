@@ -325,18 +325,20 @@ HTML,
 <h3 class="h5 mt-4">Cipher Method</h3>
 <p>Every cipher the server's OpenSSL reports, default <code>aes-256-cbc</code>.</p>
 <ul>
-<li>Ciphers that take no IV (for example the <code>-ecb</code> ones) are rejected with an error.</li>
-<li>Authenticated modes (<code>-gcm</code>, <code>-ccm</code>, <code>-ocb</code>) need a tag that this tool doesn't handle, so they return <code>[empty]</code>.</li>
+<li>Only ciphers that work through PHP's OpenSSL functions are listed. Modes it can't drive (CTS, XTS, key wrap, the HMAC-combined ones) are left out.</li>
+<li>Ciphers without an IV (the <code>-ecb</code> ones and SIV) ignore the IV field.</li>
+<li>Authenticated modes (<code>-gcm</code>, <code>-ccm</code>, <code>-ocb</code>, <code>-siv</code>, <code>chacha20-poly1305</code>) append their 16-byte authentication tag to the ciphertext before base64-encoding it, so the output alone is enough to decrypt. Decryption fails if the data was changed.</li>
 </ul>
 <h3 class="h5 mt-4">Encryption Key</h3>
 <p>Used as raw bytes, with no key derivation: a key shorter than the cipher needs is padded with zero bytes, a longer one is cut off. Up to 1,000 characters.</p>
 <ul>
-<li>Despite the placeholder, an empty key is not replaced by a random one: it is used as an all-zero key, with an &ldquo;unsafe&rdquo; warning.</li>
+<li>Leave it empty when encrypting to get a random key of the cipher's key length (letters and digits). It is shown in a warning and in the details box: keep it, you need it to decrypt.</li>
+<li>Decrypting requires a key.</li>
 </ul>
 <h3 class="h5 mt-4">Initialization Vector (IV)</h3>
-<p>Must be hexadecimal and exactly twice the cipher's IV length in bytes (32 hex characters for AES-CBC). Leave it empty to get a random IV; it is shown in a warning and in the details box. Decrypting needs the same IV as encrypting.</p>
+<p>Must be hexadecimal and exactly twice the cipher's IV length in bytes (32 hex characters for AES-CBC). Leave it empty when encrypting to get a random IV; it is shown in a warning and in the details box. Decrypting needs the same IV, so it is required there.</p>
 <p>Example: encrypt <code>hello</code> with key <code>secret</code> and an empty IV, copy the result and the IV, then paste both back with the same key and press <strong>Decrypt Data</strong>.</p>
-<p class="text-muted small mb-0">If decryption fails (wrong key, IV or cipher) the output is <code>[empty]</code>. Your key and data are sent to the server for this request.</p>
+<p class="text-muted small mb-0">If decryption fails (wrong key, IV, cipher or changed data) you get an error instead of output. Your key and data are sent to the server for this request.</p>
 HTML,
     'hash' => <<<'HTML'
 <h3 class="h5">Input Text</h3>
@@ -527,16 +529,18 @@ HTML,
 HTML,
     'binhex' => <<<'HTML'
 <h3 class="h5">What it converts</h3>
-<p>Here &ldquo;binary&rdquo; means raw bytes, that is your text as typed, not a string of 0s and 1s. The conversion runs on the server. Input is up to 100,000 characters; leading and trailing whitespace is removed.</p>
+<p>The conversion runs on the server. Input is up to 100,000 characters; leading and trailing whitespace is removed.</p>
 <ul>
-<li><strong>Binary &rarr; Hex</strong> writes each byte of the input as two hex digits. <code>Hello</code> becomes <code>48656c6c6f</code>. If you enter <code>0101</code>, you get the hex of the characters <code>0</code>, <code>1</code>, <code>0</code>, <code>1</code> (<code>30313031</code>).</li>
-<li><strong>Hex &rarr; Binary</strong> turns hex back into bytes and shows them as text. Every character that is not a letter or digit (spaces, colons, dashes) is removed first. What remains must be hex digits only and of even length.</li>
+<li><strong>Binary &rarr; Hex</strong>: input made only of <code>0</code>, <code>1</code> and spaces is read as bits. Each space-separated group is a byte (padded to 8 bits on the left); one unbroken run is split into bytes from the right. <code>01001000 01101001</code> becomes <code>4869</code>, and <code>0101</code> becomes <code>05</code>.</li>
+<li>Any other input is treated as text: each byte becomes two hex digits, so <code>Hello</code> becomes <code>48656c6c6f</code>.</li>
+<li><strong>Hex &rarr; Binary</strong> turns hex into bits, one 8-bit group per byte. A leading <code>0x</code> and every character that is not a letter or digit (spaces, colons, dashes) are removed first; what remains must be hex digits only and of even length. When the bytes are readable text, an <strong>As text</strong> line shows it too: <code>4869</code> gives <code>01001000 01101001</code> and <em>As text: Hi</em>.</li>
 </ul>
 <h3 class="h5 mt-4">Split output with delimiter</h3>
-<p>Turn this on to separate the hex output into byte pairs, for example <code>48:65:6c:6c:6f</code>.</p>
+<p>Turn this on to separate the output bytes with your own delimiter.</p>
 <ul>
-<li><strong>Delimiter Character</strong> is placed between pairs. Default is <code>:</code>; it can be more than one character, or a space.</li>
-<li>It only affects <strong>Binary &rarr; Hex</strong>. <strong>Hex &rarr; Binary</strong> accepts split hex as input either way, since separators are stripped.</li>
+<li><strong>Delimiter Character</strong> is placed between bytes. Default is <code>:</code>; it can be more than one character, or a space.</li>
+<li><strong>Binary &rarr; Hex</strong>: hex byte pairs, for example <code>48:65:6c:6c:6f</code>.</li>
+<li><strong>Hex &rarr; Binary</strong>: replaces the space between 8-bit groups. Split hex is accepted as input either way, since separators are stripped.</li>
 </ul>
 <h3 class="h5 mt-4">Output buttons</h3>
 <p><strong>Copy</strong> copies the result. <strong>Use as input</strong> replaces the input with the result so you can convert it back; click it again to undo.</p>
@@ -578,7 +582,7 @@ HTML,
 </ul>
 <h3 class="h5 mt-4">Buttons below the input</h3>
 <ul>
-<li><strong>Undo</strong> and <strong>Redo</strong> step through earlier versions of the input saved by <strong>Auto-apply to input</strong>. They do not track your own typing.</li>
+<li><strong>Undo</strong> and <strong>Redo</strong> step back and forward through the versions of the input that <strong>Auto-apply to input</strong> created, including the text as it was before each apply. Applying a tool after an undo drops the redo steps.</li>
 <li><strong>Clear</strong> empties the input, the output and the undo history.</li>
 <li><strong>Copy Output</strong> copies the result.</li>
 </ul>
@@ -651,6 +655,7 @@ HTML,
     'markdown' => <<<'HTML'
 <h3 class="h5">How it works</h3>
 <p>Everything runs in your browser; nothing is sent to the server. As you type in <strong>Markdown Input</strong>, the <strong>Live Preview</strong> updates about 0.3 seconds after you stop. Rendering uses marked.js, which supports GitHub-flavoured Markdown such as tables, fenced code blocks and strikethrough.</p>
+<p>As in standard Markdown, a single line break inside a paragraph is joined into one line. End the line with two spaces for a line break, or leave a blank line for a new paragraph.</p>
 <ul>
 <li>Fenced code blocks are coloured with highlight.js. Add a language after the opening fence (for example <code>```python</code>) for the best result.</li>
 <li>HTML you write inside the Markdown is passed through and rendered as is.</li>
@@ -716,7 +721,7 @@ HTML,
 <h3 class="h5 mt-4">Notes</h3>
 <ul>
 <li>Text is converted byte by byte, so non-ASCII characters become several UTF-8 bytes; running the code gives the same text back.</li>
-<li><strong>Copy</strong> copies the result. <strong>Use as input</strong> puts it in the input box so you can convert it back; click it again to undo.</li>
+<li><strong>Copy</strong> copies the result. <strong>Use as input</strong> puts it in the input box and switches the mode, so you can convert it straight back; click it again to undo both.</li>
 </ul>
 <p class="text-muted small mb-0">Input limit: 100,000 characters.</p>
 HTML,
@@ -842,8 +847,8 @@ HTML,
 <p>Enter a block in CIDR notation, such as <code>192.168.1.0/24</code>, and click <strong>Calculate Range</strong>. The <code>/prefix</code> is required.</p>
 <ul>
 <li>You get the <strong>Subnet mask</strong>, the <strong>Start</strong> (network address) and <strong>End</strong> (broadcast address) of the block, and <strong>Total addresses</strong>, which includes both of these.</li>
-<li>The address does not have to be the network address: <code>192.168.1.77/24</code> still gives 192.168.1.0&ndash;192.168.1.255.</li>
-<li>IPv6 input gives start and end only. The mask and total are calculated for IPv4.</li>
+<li>The address does not have to be the network address: <code>192.168.1.77/24</code> gives the block <code>192.168.1.0/24</code>, 192.168.1.0&ndash;192.168.1.255.</li>
+<li>IPv6 works too, for example <code>2001:db8::/64</code> gives 18,446,744,073,709,551,616 addresses (shown without separators). The dotted subnet mask is IPv4 only.</li>
 </ul>
 <h3 class="h5 mt-4">Range to CIDR</h3>
 <p>Enter a start and end IPv4 address and click <strong>Convert to CIDR</strong>. You get the smallest list of CIDR blocks that exactly covers the range, plus the block count and the number of IPs. If start is higher than end, they are swapped.</p>
@@ -855,14 +860,18 @@ HTML,
 <li><strong>/ prefix box</strong>: the prefix length, 0&ndash;32. Changing it updates the subnet field.</li>
 <li><strong>Subnet</strong>: a dotted mask (<code>255.255.240.0</code>) or a prefix (<code>/20</code>). Typing a mask updates the prefix box. This field is what the server uses; if it is empty, the prefix from the IP field is used.</li>
 </ul>
-<p>The result lists the network and broadcast addresses, the first and last usable host, the number of usable hosts, and the mask in both notations. Example: <code>10.0.0.0/20</code> gives 10.0.0.1&ndash;10.0.15.254, with 4,094 usable hosts.</p>
+<p>The result lists the network and broadcast addresses, the first and last usable host, the number of usable hosts, the total addresses, and the mask in both notations. Example: <code>10.0.0.0/20</code> gives 10.0.0.1&ndash;10.0.15.254, with 4,094 usable hosts out of 4,096 addresses.</p>
+<ul>
+<li>A <code>/31</code> (point-to-point link) and a <code>/32</code> (single host) count every address as usable.</li>
+<li>The mask must be contiguous; something like <code>255.0.255.0</code> is rejected.</li>
+</ul>
 <h3 class="h5 mt-4">IP/Hex Converter</h3>
 <p>Converts IP addresses to hexadecimal and back, on the server. IPv4 and IPv6 both work.</p>
 <ul>
-<li><strong>IP &rarr; Hex</strong>: <code>192.168.1.10</code> becomes <code>c0a8010a</code>. Separate several IPs with commas to convert them all, one per line. Spaces are ignored.</li>
+<li><strong>IP &rarr; Hex</strong>: <code>192.168.1.10</code> becomes <code>c0a8010a</code>. Separate several IPs with commas to convert them all. Spaces are ignored.</li>
 <li><strong>Hex &rarr; IP</strong>: <code>C0A8010A</code> becomes <code>192.168.1.10</code>. Non-hex characters such as <code>:</code> are stripped first, so <code>c0:a8:01:0a</code> also works. 8 hex digits give IPv4, 32 give IPv6. Only one value at a time.</li>
 <li><strong>Hex: Split output</strong>: for IP &rarr; Hex, puts the <strong>Delimiter</strong> (default <code>:</code>) between each byte, for example <code>c0:a8:01:0a</code>.</li>
-<li><strong>Add line breaks</strong> appears when the input has a comma or space. Several results are already shown one per line, so this box does not change the output at the moment.</li>
+<li><strong>Add line breaks</strong> appears when the input has a comma or space. With several IPs, results are comma-separated; tick it to put each on its own line.</li>
 </ul>
 HTML,
     'levenshtein' => <<<'HTML'
@@ -901,20 +910,20 @@ HTML,
 <h3 class="h5">Regular Expression Pattern</h3>
 <p>Patterns use PHP's PCRE flavour (<code>preg_match_all</code>) and run on the server. Up to 5,000 characters.</p>
 <ul>
-<li>You can type the pattern bare (<code>\d+</code>) or with delimiters (<code>/\d+/</code>, <code>#\d+#i</code>). Flags after the closing delimiter, such as <code>i</code>, <code>m</code>, <code>s</code>, <code>x</code> or <code>u</code>, are applied. A trailing <code>g</code> is accepted and ignored.</li>
-<li>A bare pattern is wrapped in <code>/.../</code>, so escape any <code>/</code> in it as <code>\/</code>.</li>
+<li>You can type the pattern bare (<code>\d+</code>) or with delimiters (<code>/\d+/</code>, <code>#\d+#i</code>). Flags after the closing delimiter, such as <code>i</code>, <code>m</code>, <code>s</code>, <code>x</code> or <code>u</code>, are applied. A trailing <code>g</code> turns on <strong>Global Match</strong>.</li>
+<li>A bare pattern is wrapped in <code>/.../</code>; any <code>/</code> in it is escaped for you.</li>
 <li>A pattern that starts and ends with the same symbol, such as <code>.a.</code>, is read as delimited by that symbol. Wrap it in <code>/.../</code> if that is not what you mean.</li>
 </ul>
 <h3 class="h5 mt-4">Test String</h3>
 <p>The text to search, up to 100,000 characters. The result shows the full pattern that was used, the number of matches, the test string with matches highlighted, and each match with its capture groups.</p>
 <p><strong>Position</strong> values are byte offsets from the start of the text, so characters outside ASCII count as more than one.</p>
 <h3 class="h5 mt-4">Replacement (Optional)</h3>
-<p>If you enter a replacement, the result also shows the text after <code>preg_replace</code>. Use <code>$1</code>, <code>\1</code> or <code>${1}</code> for capture groups and <code>$0</code> for the whole match. Every match is replaced. The replacement is only shown when there is at least one match.</p>
+<p>If you enter a replacement, the result also shows the text after <code>preg_replace</code>. Use <code>$1</code>, <code>\1</code> or <code>${1}</code> for capture groups and <code>$0</code> for the whole match. With <strong>Global Match</strong> on every match is replaced, otherwise only the first. The replacement is only shown when there is at least one match.</p>
 <h3 class="h5 mt-4">Regex Options</h3>
 <ul>
 <li><strong>Case Insensitive (i)</strong>: letters match regardless of case.</li>
 <li><strong>Multiline (m)</strong>: <code>^</code> and <code>$</code> match at the start and end of each line, not only of the whole text.</li>
-<li><strong>Global Match (g)</strong>: PHP has no <code>g</code> flag. All matches are always listed and replaced, so this switch currently has no effect.</li>
+<li><strong>Global Match (g)</strong>: on by default. On, every match is listed and replaced; off, only the first one, as in JavaScript without <code>g</code>.</li>
 </ul>
 <p>Example: pattern <code>(\w+)@(\w+)\.com</code>, replacement <code>$2: $1</code> turns <code>ann@example.com</code> into <code>example: ann</code>.</p>
 HTML,

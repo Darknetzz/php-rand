@@ -4036,6 +4036,16 @@ $(document).ready(function() {
     /* ===================================================================== */
     /*                    Use as input (two-way converters)                  */
     /* ===================================================================== */
+    /** Set a select/input by name; for radio groups, check the radio with that value. */
+    function setNamedFieldValue($form, name, value) {
+        var $field = $form.find('[name="' + name + '"]');
+        if (!$field.length) return;
+        if ($field.is(':radio')) {
+            $field.filter(function() { return $(this).val() === String(value); }).prop('checked', true).trigger('change');
+        } else {
+            $field.val(value).trigger('change');
+        }
+    }
     window._useAsInputUndo = window._useAsInputUndo || {};
     $(document).on('click', '.btn-use-as-input', function() {
         var $btn = $(this);
@@ -4068,8 +4078,7 @@ $(document).ready(function() {
             if (setSelectUndo !== undefined && setSelectUndo !== '') {
                 var setSelectName = $btn.data('set-select-name');
                 if (setSelectName) {
-                    var $sel = $form.find('[name="' + setSelectName + '"]');
-                    if ($sel.length) $sel.val(setSelectUndo);
+                    setNamedFieldValue($form, setSelectName, setSelectUndo);
                 }
             }
             delete window._useAsInputUndo[copyableId];
@@ -4095,8 +4104,7 @@ $(document).ready(function() {
         var setSelectName = $btn.data('set-select-name');
         var setSelectValue = $btn.data('set-select-value');
         if (setSelectName && setSelectValue !== undefined) {
-            var $sel = $form.find('[name="' + setSelectName + '"]');
-            if ($sel.length) $sel.val(setSelectValue);
+            setNamedFieldValue($form, setSelectName, setSelectValue);
         }
     });
 
@@ -4316,11 +4324,8 @@ $(document).ready(function() {
             cache: false
         }).done(function(markdownText) {
             ensureMarkdownAssets().done(function() {
-                marked.setOptions({
-                    breaks: true,
-                    gfm: true
-                });
-                changelog.html(marked.parse(markdownText));
+                // Options for this call only: a global setOptions() would change the Markdown editor too.
+                changelog.html(marked.parse(markdownText, { breaks: true, gfm: true }));
                 changelogLoaded = true;
             }).fail(function() {
                 changelog.html("<pre>" + $("<div>").text(markdownText).html() + "</pre>");

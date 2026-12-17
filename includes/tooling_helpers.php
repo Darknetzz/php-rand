@@ -740,3 +740,58 @@ function llm_token_count(string $text, string $encoding): ?int {
 function llm_token_estimate(string $text): int {
     return (int) ceil(mb_strlen($text, 'UTF-8') / 4);
 }
+
+/** AEAD ciphers carry an authentication tag (GCM, CCM, OCB, SIV, ChaCha20-Poly1305). */
+function openssl_tool_is_aead(string $cipher): bool {
+    return (bool) preg_match('/-(gcm|ccm|ocb|siv)$|poly1305/i', $cipher);
+}
+
+/** Length of the AEAD tag appended to the ciphertext by openssl_tool_encrypt(). */
+const OPENSSL_TOOL_TAG_LENGTH = 16;
+
+/**
+ * Encrypt for the OpenSSL tool. Returns base64; for AEAD ciphers the 16-byte tag is
+ * appended to the raw ciphertext before encoding, so the output alone can be decrypted.
+ */
+function openssl_tool_encrypt(string $data, string $cipher, string $key, string $iv): string|false {
+    if (!openssl_tool_is_aead($cipher)) {
+        return openssl_encrypt($data, $cipher, $key, 0, $iv);
+    }
+    $tag = '';
+    $raw = openssl_encrypt($data, $cipher, $key, OPENSSL_RAW_DATA, $iv, $tag, '', OPENSSL_TOOL_TAG_LENGTH);
+    return $raw === false ? false : base64_encode($raw . $tag);
+}
+
+/** Reverse of openssl_tool_encrypt(). */
+function openssl_tool_decrypt(string $data, string $cipher, string $key, string $iv): string|false {
+    if (!openssl_tool_is_aead($cipher)) {
+        return openssl_decrypt($data, $cipher, $key, 0, $iv);
+    }
+    $bytes = base64_decode(trim($data), true);
+    if ($bytes === false || strlen($bytes) < OPENSSL_TOOL_TAG_LENGTH) {
+        return false;
+    }
+    return openssl_decrypt(substr($bytes, 0, -OPENSSL_TOOL_TAG_LENGTH), $cipher, $key, OPENSSL_RAW_DATA, $iv, substr($bytes, -OPENSSL_TOOL_TAG_LENGTH));
+}
+
+/**
+ * Ciphers the OpenSSL tool can use: every openssl_get_cipher_methods() entry that survives an
+ * encrypt/decrypt round trip (drops modes PHP's API can't drive, such as CTS, XTS, key wrap).
+ * @return list<string>
+ */
+function openssl_tool_ciphers(): array {
+    static $ciphers = null;
+    if ($ciphers !== null) {
+        return $ciphers;
+    }
+    $ciphers = [];
+    foreach (openssl_get_cipher_methods() as $cipher) {
+        $ivLength = openssl_cipher_iv_length($cipher);
+        $iv = $ivLength ? random_bytes($ivLength) : '';
+        $encrypted = @openssl_tool_encrypt('rand', $cipher, 'key', $iv);
+        if ($encrypted !== false && @openssl_tool_decrypt($encrypted, $cipher, 'key', $iv) === 'rand') {
+            $ciphers[] = $cipher;
+        }
+    }
+    return $ciphers;
+}

@@ -136,8 +136,10 @@
         return Math.max(6, Math.min(128, n));
     }
 
+    // Matches handle_genid(): uppercase when ticked, otherwise each type's own case
+    // (UUID lowercase, ULID uppercase, NanoID mixed).
     function applyCase(text) {
-        return uppercaseEl && uppercaseEl.checked ? text.toUpperCase() : text.toLowerCase();
+        return uppercaseEl && uppercaseEl.checked ? text.toUpperCase() : text;
     }
 
     function getPreviewParts() {
@@ -151,9 +153,7 @@
                 : '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
         } else if (idTypeEl.value === 'ulid') {
             sample = '26 chars (Crockford Base32): ' + applyCase('01ARZ3NDEKTSV4RRFFQ69G5FAV');
-            pattern = uppercaseEl && uppercaseEl.checked
-                ? '[0-9A-HJKMNP-TV-Z]{26}'
-                : '[0-9a-hjkmnp-tv-z]{26}';
+            pattern = '[0-9A-HJKMNP-TV-Z]{26}';
         } else {
             var len = clampNanoLen(nanoLenEl ? nanoLenEl.value : 21);
             sample = len + ' chars (URL-safe Base64): ' + applyCase('V1StGXR8_Z5jdHi6B-myT');

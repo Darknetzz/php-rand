@@ -11,6 +11,22 @@ All notable changes to this project are documented in this file.
 - **Release script for a GitLab-only origin** – `scripts/release.sh` pushes the branch and tag only to `origin` (the GitLab project; GitHub is a push mirror) and leaves the GitHub Release and Docker images to GitLab CI. The local `gh release create` and `docker-pushimage.sh` steps no longer prompt and only run with `CREATE_GH_RELEASE=1` / `PUBLISH_DOCKER=1`. `--publish-only` pushes the tag if `origin` lacks it, and a blocked push to `main` opens a GitLab merge request instead of a GitHub pull request (`MERGE_TO_MAIN_VIA_MR=1`). The changelog rotation now writes UTF-8 with LF line endings on Windows too. `scripts/publish-dev-latest.sh` moves the local `dev-latest` tag on `origin`.
 - **Token Calculator** – New tool under Text & Data (`modules/token_calc.php`). Paste a prompt to see characters, words, lines and token counts, plus the input, output and total cost and the share of the context window it fills for current Claude and OpenAI models. Expected output tokens and a number of calls can be entered. OpenAI GPT-5.x counts are exact (tiktoken `o200k_base`); Claude and GPT-6 counts are marked as estimates, since their tokenizers are not published.
 - **Help for every tool** – Each tool now has a **?** button in its header that opens a help modal explaining its options, defaults, limits and quirks, often with a worked example. The text for all 49 tools lives in one file, `includes/data/module_help.php`; a tool without an entry gets no button.
+- **Fixes found while writing the tool help**:
+  - **OpenSSL Encryption:** GCM, CCM, OCB, SIV and ChaCha20-Poly1305 now work, with the tag appended to the ciphertext. ECB ciphers no longer error, and ciphers PHP can't drive are no longer offered. An empty key now generates and shows a random key, as the placeholder promised, instead of encrypting with an all-zero key. Decryption needs the key and IV, and a failed decryption shows an error.
+  - **CSR Generator:** Ed25519 CSRs now work. Before, they failed with "Unable to export CSR".
+  - **Regex Tester:** the **Global Match (g)** switch works: off, only the first match is listed and replaced. A bare pattern containing `/` no longer fails.
+  - **Network Tools:**
+    - The Subnet Calculator now gets the CIDR prefix (/20 showed as /21), the address totals and /31–/32 right, and rejects non-contiguous masks.
+    - CIDR to Range handles IPv6 (it crashed on /64) and validates the prefix.
+    - IP → Hex with several IPs no longer prints a literal `<br>`, and **Add line breaks** now works.
+  - **Binary/Hexadecimal:** 0/1 input is read as bits, and Hex → Binary outputs bits, plus the text when it is readable.
+  - **String Tools:** Undo/Redo now step through every version.
+  - **Brainfuck Converter:** **Use as input** now switches the mode radio instead of corrupting it.
+  - **Smaller fixes:**
+    - Odd numbers with negative bounds are now correct.
+    - The ID Generator's preview keeps ULID and NanoID case.
+    - The String Generator's notice names `mt_rand()`.
+    - Markdown line breaks no longer change after the changelog has been opened.
 - **Fix: tools with an unnamed submit button** – Submitting Levenshtein Distance, Diff, the Token Calculator or another tool whose submit button has no `name` sent an empty `action`, which failed with "No handler found for action ''". `js/rand.js` now only adds the clicked button's value when the button has a name.
 - **Dependency updates** – Tabler 1.8.4, Lucide icons 1.94.0, marked 18.4.2, highlight.js 11.13.0 and `symfony/yaml` 8.2.2.
 

@@ -421,8 +421,14 @@ $(document).ready(function() {
 
                 // If auto-apply is checked, update input
                 if ($("#outputToTextbox").is(":checked")) {
-                    history.push(input);
-                    historyIndex++;
+                    // history holds every version; historyIndex is the one in the box.
+                    // Applying drops any redo steps, and keeps manual edits as their own step.
+                    history = history.slice(0, historyIndex + 1);
+                    if (history[historyIndex] !== input) {
+                        history.push(input);
+                    }
+                    history.push(data);
+                    historyIndex = history.length - 1;
                     $("#strtoolsinput").val(data);
                     updateCharCount();
                 }

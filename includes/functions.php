@@ -1393,8 +1393,9 @@ function numGen(int $from, int $to, ?string $seed = null, string $type = 'any') 
       }
     }
   } elseif ($type === 'odd') {
-    $start = $from % 2 === 1 ? $from : $from + 1;
-    $end   = $to % 2 === 1 ? $to : $to - 1;
+    // % 2 is -1 for negative odd numbers, so test "not even" rather than "=== 1".
+    $start = $from % 2 !== 0 ? $from : $from + 1;
+    $end   = $to % 2 !== 0 ? $to : $to - 1;
     if ($start > $end) {
       return alert("No odd numbers in the range $from–$to.", "warning");
     }
@@ -1747,28 +1748,46 @@ function hex2ip ($hex) {
  *                                // ]
  */
 function cidr2range($cidr) {
-  if (strpos($cidr, '/') === false) {
+  if (!is_string($cidr) || substr_count($cidr, '/') !== 1) {
     return false;
   }
+  [$ip, $prefixRaw] = explode('/', trim($cidr), 2);
+  if (!ctype_digit($prefixRaw)) {
+    return false;
+  }
+  $prefix = (int) $prefixRaw;
   $range = [];
-  $cidr = explode('/', $cidr);
-  $prefix = isset($cidr[1]) ? (int)$cidr[1] : 0;
 
-  if (filter_var($cidr[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-    $range["start"] = long2ip((ip2long($cidr[0])) & ((-1 << (32 - $prefix)) & 0xFFFFFFFF));
-    $range["end"] = long2ip((ip2long($cidr[0])) | ((1 << (32 - $prefix)) - 1));
-  } elseif (filter_var($cidr[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-    $ip = inet_pton($cidr[0]);
-    $binMask = str_repeat("1", $prefix) . str_repeat("0", 128 - $prefix);
-    $mask = inet_ntop(pack('H*', base_convert($binMask, 2, 16)));
-    $range["start"] = inet_ntop($ip & inet_pton($mask));
-    $range["end"] = inet_ntop($ip | ~inet_pton($mask));
+  if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+    if ($prefix > 32) {
+      return false;
+    }
+    $host = $prefix === 0 ? 0xFFFFFFFF : ((1 << (32 - $prefix)) - 1);
+    $network = ip2long($ip) & (~$host & 0xFFFFFFFF);
+    $range["start"] = long2ip($network);
+    $range["end"] = long2ip($network | $host);
+    $range["total"] = $host + 1;
+  } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+    if ($prefix > 128) {
+      return false;
+    }
+    $mask = '';
+    for ($i = 0; $i < 16; $i++) {
+      $bits = max(0, min(8, $prefix - $i * 8));
+      $mask .= chr((0xFF << (8 - $bits)) & 0xFF);
+    }
+    $bin = inet_pton($ip);
+    $range["start"] = inet_ntop($bin & $mask);
+    $range["end"] = inet_ntop($bin | ~$mask);
+    // 2^(128 - prefix) does not fit in an int: string via GMP when available.
+    $range["total"] = function_exists('gmp_pow')
+      ? gmp_strval(gmp_pow(2, 128 - $prefix))
+      : (128 - $prefix < 63 ? (string) (1 << (128 - $prefix)) : '2^' . (128 - $prefix));
   } else {
     return false;
   }
 
-  $range["cidr"]  = $cidr[0] . "/" . $prefix;
-  $range["total"] = ip2long($range["end"]) - ip2long($range["start"]) + 1;
+  $range["cidr"] = $range["start"] . "/" . $prefix;
 
   return $range;
 }
@@ -1858,36 +1877,39 @@ function subnetmask($ip, $subnet) {
   if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false || filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
     return false;
   }
-  $ip         = ip2long($ip);
-  $subnet     = ip2long($subnet);
-  $network    = $ip & $subnet;
-  $broadcast  = $ip | ~$subnet;
-  $start      = $network + 1;
-  $end        = $broadcast - 1;
-  $start_ip   = long2ip($start);
-  $end_ip     = long2ip($end);
-  $total      = $broadcast - $network;
+  $mask = ip2long($subnet);
+  $maskBits = str_pad(decbin($mask), 32, '0', STR_PAD_LEFT);
+  if (!preg_match('/^1*0*$/', $maskBits)) {
+    return false; // not a contiguous netmask
+  }
+  $prefix    = substr_count($maskBits, '1');
+  $host      = ~$mask & 0xFFFFFFFF;
+  $network   = ip2long($ip) & $mask;
+  $broadcast = $network | $host;
+  $total     = $host + 1;
 
-  if ($subnet == 0 || $subnet == 4294967295) {
-    $end    = $start;
-    $end_ip = $start_ip;
-    $total  = 1; // Adjust total for special cases
+  if ($prefix >= 31) {
+    // /32 is a single host and /31 a point-to-point link (RFC 3021): every address is usable.
+    $start = $network;
+    $end   = $broadcast;
+  } else {
+    $start = $network + 1;
+    $end   = $broadcast - 1;
   }
 
-  $range      = [
+  return [
     "start_long" => $start,
     "end_long"   => $end,
     "network"    => long2ip($network),
     "broadcast"  => long2ip($broadcast),
-    "start"      => $start_ip,
-    "end"        => $end_ip,
+    "start"      => long2ip($start),
+    "end"        => long2ip($end),
     "total"      => $total,
-    "total_ips"  => ($end - $start) + 1,
-    "subnet"     => long2ip($subnet),
-    "cidr"       => long2ip($network) . "/" . (32 - (int)log(~$subnet & 0xFFFFFFFF, 2)),
-    "usable_ips" => cidr2range(long2ip($network) . "/" . (32 - (int)log(~$subnet & 0xFFFFFFFF, 2)), true)["total"]
+    "total_ips"  => $end - $start + 1,
+    "subnet"     => long2ip($mask),
+    "cidr"       => long2ip($network) . "/" . $prefix,
+    "usable_ips" => $end - $start + 1,
   ];
-  return $range;
 }
 
 # ─────────────────────────────────────────────────────────────────────────── //
