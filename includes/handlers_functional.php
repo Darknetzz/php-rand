@@ -1813,20 +1813,26 @@ function handle_token_generate(array $req): string {
     $fallback = llm_token_count('.', $model['encoding']) === null;
     $estimated = $fallback || !$model['exact'] || !$res['exact'];
 
+    // The token count is what was asked for, so the headline is the size of the text.
+    $sub = ($estimated ? '≈ ' : '') . number_format($modelTokens) . ' tokens for ' . $h($model['label']);
     if ($fallback) {
-        $sub = 'Tokenizer unavailable: sized at ~4 characters per token.';
+        $sub .= ' · tokenizer unavailable, sized at ~4 characters per token';
     } elseif ($model['exact']) {
-        $sub = 'Exactly ' . number_format($res['tokens']) . ' tokens in ' . $h($model['encoding']) . '.';
+        $sub .= ' · exact (' . $h($model['encoding']) . ')';
     } else {
-        $sub = 'Estimate: ' . number_format($res['tokens']) . ' tokens in ' . $h($model['encoding'])
-            . ' × ' . $h($model['factor']) . ', the same estimate Count shows for this model.';
+        $sub .= ' · estimate: ' . number_format($res['tokens']) . ' in ' . $h($model['encoding']) . ' × ' . $h($model['factor']) . ', as Count shows it';
     }
-    $sub .= ' ' . number_format(mb_strlen($res['text'], 'UTF-8')) . ' chars · ' . number_format((int) preg_match_all('/\S+/u', $res['text'])) . ' words';
+    $stat = fn(int $value, string $label): string => '<div class="token-gen-stat"><span class="token-calc-hero-number">' . number_format($value) . '</span>'
+        . '<div class="token-calc-hero-label">' . $label . '</div></div>';
+    $paragraphs = count(preg_split('/\n\s*\n/', trim($res['text'])) ?: []);
 
     return '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
-        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number">' . ($estimated ? '≈ ' : '') . number_format($modelTokens) . '</span></div>'
-        . '<div class="token-calc-hero-label">tokens <span class="text-muted">(' . $h($model['label']) . ')</span></div>'
+        . '<div class="token-gen-stats">'
+        . $stat(mb_strlen($res['text'], 'UTF-8'), 'characters')
+        . $stat((int) preg_match_all('/\S+/u', $res['text']), 'words')
+        . $stat($paragraphs, $paragraphs === 1 ? 'paragraph' : 'paragraphs')
+        . '</div>'
         . '<div class="token-calc-hero-sub text-muted">' . $sub . '</div>'
         . '</div>'
         . '<div class="token-gen-output">' . copyableOutput($res['text'], '', null,

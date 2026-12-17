@@ -733,6 +733,18 @@ th.tablehead,
   margin: -0.5rem 0 1rem;
   padding: 0 0 12px;
 }
+.token-gen-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 2.5rem;
+}
+.token-gen-stat .token-calc-hero-number {
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
 .token-gen-output .copyable-body {
   max-height: 360px;
   word-break: normal;
