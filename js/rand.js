@@ -590,9 +590,13 @@ function submitToolForm($form, options = {}) {
     var loadingMessage = options.loadingMessage || "Generating...";
     var onSuccess = options.onSuccess || function(dataOut) { showData(responseObj, dataOut); };
     var onError = options.onError || function(xhr) {
+        // Status 0: the request never got an answer (server down, offline, blocked).
+        var text = xhr.status === 0
+            ? "Could not reach the server. Check your connection and try again."
+            : "Error " + xhr.status + (xhr.statusText ? ": " + xhr.statusText : "");
         var message = responseType === "html"
-            ? "<div class='alert alert-danger'>Error: " + xhr.statusText + "</div>"
-            : "Error: " + xhr.statusText;
+            ? $("<div class='alert alert-danger'>").text(text).prop("outerHTML")
+            : text;
         showData(responseObj, message);
     };
 
