@@ -36,6 +36,7 @@ function getHandlerRegistry(): array {
         'metaphone' => 'handle_metaphone',
         'levenshtein' => 'handle_levenshtein',
         'token_calc' => 'handle_token_calc',
+        'token_generate' => 'handle_token_generate',
         'diff' => 'handle_diff',
         'serialization' => 'handle_serialization',
         'spinwheel' => 'handle_spinwheel',
@@ -1567,7 +1568,8 @@ function handle_levenshtein(array $req): string {
  * Model list and prices: includes/data/llm_models.php
  */
 function handle_token_calc(array $req): string {
-    $text = (string) req_get($req, 'token_text', '');
+    // Browsers submit textarea line breaks as CRLF; count the LF text a prompt would use.
+    $text = str_replace("\r\n", "\n", (string) req_get($req, 'token_text', ''));
     $outTokens = max(0, req_int($req, 'token_output', 0));
     $calls = max(1, req_int($req, 'token_calls', 1));
     if ($text === '') {
@@ -1695,6 +1697,141 @@ function handle_token_calc(array $req): string {
     }
     $body .= '<p class="text-muted small mt-2 mb-0">' . $h($notes) . '</p>';
     return $body . '</details></div>';
+}
+
+/**
+ * Lorem ipsum of exactly $target tokens in a tiktoken encoding: whole sentences while they
+ * fit, then a last sentence filled word by word. Tokens only merge where a "." meets the
+ * next piece (".\n\n" is one token), so each piece is measured after a ".".
+ * Without a tokenizer it falls back to ~4 characters per token.
+ *
+ * @return array{text: string, tokens: int, exact: bool}
+ */
+function lorem_for_tokens(int $target, string $encoding, bool $classic): array {
+    $lead = $classic ? ['lorem', 'ipsum', 'dolor', 'sit', 'amet'] : [];
+    $count = fn(string $s): ?int => llm_token_count($s, $encoding);
+
+    if ($count('.') === null) {
+        $maxChars = $target * 4;
+        $text = '';
+        while (mb_strlen($text, 'UTF-8') < $maxChars) {
+            $text .= ($text === '' ? '' : ' ') . lorem_sentence(lead: $text === '' ? $lead : []);
+        }
+        $text = rtrim(mb_substr($text, 0, $maxChars, 'UTF-8'));
+        return ['text' => $text, 'tokens' => llm_token_estimate($text), 'exact' => false];
+    }
+
+    // Cost of a piece that follows a "." (every sentence ends with one).
+    $after = fn(string $piece): int => $count('.' . $piece) - 1;
+    $pieces = [];
+    $costs = [];
+    $total = 0;
+    $inPara = 0;
+    $paraLen = rng_int(4, 7);
+    while (true) {
+        $first = $pieces === [];
+        $newPara = !$first && $inPara >= $paraLen;
+        $piece = ($first ? '' : ($newPara ? "\n\n" : ' ')) . lorem_sentence(lead: $first ? $lead : []);
+        $cost = $first ? $count($piece) : $after($piece);
+        if ($total + $cost > $target) {
+            break;
+        }
+        $pieces[] = $piece;
+        $costs[] = $cost;
+        $total += $cost;
+        if ($newPara) {
+            $inPara = 1;
+            $paraLen = rng_int(4, 7);
+        } else {
+            $inPara++;
+        }
+    }
+
+    // A last sentence needs at least a word and its ".": give back one sentence when 1 token is left.
+    $left = $target - $total;
+    if ($left === 1 && $pieces !== []) {
+        array_pop($pieces);
+        $left += array_pop($costs);
+    }
+    if ($left > 0) {
+        $withPrefix = $pieces !== [];
+        $firstCost = fn(string $w): int => $withPrefix ? $after(' ' . $w) : $count($w);
+        $budget = $left === 1 ? 1 : $left - 1;
+        $queue = $pieces === [] ? $lead : [];
+        $out = [];
+        while ($budget > 0) {
+            $isFirst = $out === [];
+            $cost = fn(string $w): int => $isFirst ? $firstCost(ucfirst($w)) : $count(' ' . $w);
+            $next = array_shift($queue);
+            if ($next === null || $cost($next) > $budget) {
+                $queue = [];
+                $fit = array_filter(lorem_words(), fn($w) => $cost($w) <= $budget);
+                if ($fit === []) {
+                    break;
+                }
+                $next = rng_pick($fit);
+            }
+            $budget -= $cost($next);
+            $out[] = $isFirst ? ucfirst($next) : $next;
+        }
+        if ($out !== []) {
+            $pieces[] = ($withPrefix ? ' ' : '') . implode(' ', $out) . ($left === 1 ? '' : '.');
+        }
+    }
+
+    $text = implode('', $pieces);
+    $tokens = $text === '' ? 0 : (int) $count($text);
+    return ['text' => $text, 'tokens' => $tokens, 'exact' => $tokens === $target];
+}
+
+/**
+ * Token calculator, Generate mode: lorem ipsum of a given token count for one model.
+ * Estimated models (Claude, GPT-6) target round(N / factor) in their base encoding,
+ * so the Count mode shows the same ≈ N for that model.
+ */
+function handle_token_generate(array $req): string {
+    $targetRes = req_int_validated($req, 'token_gen_target', 1, TOKEN_GEN_MAX_TOKENS);
+    if (!$targetRes['valid']) {
+        return formatOutput('Token count: ' . $targetRes['error'], type: 'danger');
+    }
+    $target = $targetRes['value'];
+    $data = require __DIR__ . '/data/llm_models.php';
+    $modelId = (string) req_get($req, 'token_gen_model', '');
+    $model = $data['models'][0];
+    foreach ($data['models'] as $m) {
+        if ($m['id'] === $modelId) {
+            $model = $m;
+            break;
+        }
+    }
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+    rng_seed(null);
+    $baseTarget = max(1, (int) round($target / $model['factor']));
+    $res = lorem_for_tokens($baseTarget, $model['encoding'], req_bool($req, 'token_gen_classic'));
+    $modelTokens = (int) round($res['tokens'] * $model['factor']);
+    $fallback = llm_token_count('.', $model['encoding']) === null;
+    $estimated = $fallback || !$model['exact'] || !$res['exact'];
+
+    if ($fallback) {
+        $sub = 'Tokenizer unavailable: sized at ~4 characters per token.';
+    } elseif ($model['exact']) {
+        $sub = 'Exactly ' . number_format($res['tokens']) . ' tokens in ' . $h($model['encoding']) . '.';
+    } else {
+        $sub = 'Estimate: ' . number_format($res['tokens']) . ' tokens in ' . $h($model['encoding'])
+            . ' × ' . $h($model['factor']) . ', the same estimate Count shows for this model.';
+    }
+    $sub .= ' ' . number_format(mb_strlen($res['text'], 'UTF-8')) . ' chars · ' . number_format((int) preg_match_all('/\S+/u', $res['text'])) . ' words';
+
+    return '<div class="token-calc-result">'
+        . '<div class="token-calc-hero">'
+        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number">' . ($estimated ? '≈ ' : '') . number_format($modelTokens) . '</span></div>'
+        . '<div class="token-calc-hero-label">tokens <span class="text-muted">(' . $h($model['label']) . ')</span></div>'
+        . '<div class="token-calc-hero-sub text-muted">' . $sub . '</div>'
+        . '</div>'
+        . '<div class="token-gen-output">' . copyableOutput($res['text'], '', null,
+            '<button type="button" class="btn btn-sm btn-outline-secondary token-gen-count" title="Count this text in the Count tab">' . icon('calculator') . ' Count it</button>') . '</div>'
+        . '</div>';
 }
 
 /**

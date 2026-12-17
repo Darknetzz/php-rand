@@ -34,6 +34,14 @@ return [
 </ul>
 <h3 class="h5 mt-4">Exact and estimated counts</h3>
 <p>OpenAI GPT-5.x counts are exact (tiktoken <code>o200k_base</code>). Counts marked &asymp; are estimates: Claude has no public offline tokenizer, and the GPT-6 encoding is not published.</p>
+<p>Line breaks are counted as <code>\n</code>, the way a prompt is usually sent, although the browser submits them as <code>\r\n</code>.</p>
+<h3 class="h5 mt-4">Generate</h3>
+<p>The <strong>Generate</strong> tab works the other way round: enter a number of tokens and pick a model, and it writes lorem ipsum of that length (up to 100,000 tokens).</p>
+<ul>
+    <li>GPT-5.x: the text is exactly that many tokens.</li>
+    <li>Claude and GPT-6: the text is sized so the Count tab shows the same &asymp; number for that model. It is still an estimate of what the real tokenizer would count.</li>
+    <li><strong>Count it</strong> sends the text to the Count tab, to compare costs or check the count.</li>
+</ul>
 <p class="text-muted small mb-0">Costs use standard list prices and leave out prompt caching, batch discounts and OpenAI's higher rates above 272K input tokens, so real bills can be lower or higher.</p>
 HTML,
     'gen_number' => <<<'HTML'

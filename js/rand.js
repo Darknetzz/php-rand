@@ -3215,6 +3215,18 @@ $(document).on("click", ".token-calc-result [data-tc-select]", function() {
     setTokenCalcHidden($result, hidden);
 });
 
+// Generate tab: send the generated text to the Count tab and count it.
+$(document).on("click", ".token-gen-count", function() {
+    // Trimmed like copyToClipboard(): the markup adds whitespace around the text.
+    const text = $(this).closest(".copyable-content").find(".copyable-body").text().trim();
+    const $module = $("#token_calc");
+    activateSubtab($module, "count");
+    history.replaceState(null, "", "#token_calc/count");
+    try { window.localStorage.setItem("rand.subnav.token_calc", "count"); } catch (e) {}
+    $("#token_text").val(text);
+    $("#tokenCalcForm").find("button[type=submit]").trigger("click");
+});
+
 $(document).on("change", ".token-calc-model-check input", function() {
     const $result = $(this).closest(".token-calc-result");
     const hidden = readStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY).filter(function(id) { return id !== this.value; }, this);
