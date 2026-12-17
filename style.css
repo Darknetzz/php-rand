@@ -729,6 +729,14 @@ th.tablehead,
   align-items: center;
   gap: 0.5rem;
 }
+/* Text & Data accent (includes/navbar.php) */
+.token-calc-hero-number {
+  color: #f76707;
+  background: linear-gradient(135deg, #f76707, #fab005);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .token-calc-hero-label {
   font-size: 1.1rem;
 }

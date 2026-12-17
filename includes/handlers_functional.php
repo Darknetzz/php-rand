@@ -1619,7 +1619,7 @@ function handle_token_calc(array $req): string {
     $heroId = 'tc_' . uniqid();
     $body = '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
-        . '<div class="token-calc-hero-value">' . ($fallback ? '≈ ' : '') . number_format($headline)
+        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number">' . ($fallback ? '≈ ' : '') . number_format($headline) . '</span>'
         . '<span class="d-none" id="' . $heroId . '">' . $headline . '</span>'
         . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy token count" onclick="copyToClipboard(\'' . $heroId . '\', this)"><i class="icon-copy"></i></button></div>'
         . '<div class="token-calc-hero-label">tokens <span class="text-muted">(o200k_base)</span></div>'
