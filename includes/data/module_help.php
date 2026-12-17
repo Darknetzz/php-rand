@@ -7,7 +7,7 @@
 return [
     'token_calc' => <<<'HTML'
 <h3 class="h5">Result</h3>
-<p>The big number is the <code>o200k_base</code> token count, with a Claude estimate below it. Open <strong>Details</strong> for all counts and the cost and context per model.</p>
+<p>The big number is the <code>o200k_base</code> token count, with a Claude estimate below it. <strong>Details</strong> (open by default) has all counts and the cost and context per model.</p>
 <ul>
     <li><strong>All</strong>, <strong>Anthropic</strong> and <strong>OpenAI</strong> show only those models; <strong>Models</strong> picks single models, with <strong>Select all</strong> / <strong>Select none</strong>.</li>
     <li>The cheapest model among those shown is marked. Your selection and whether Details is open are remembered in this browser.</li>

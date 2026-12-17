@@ -1627,7 +1627,7 @@ function handle_token_calc(array $req): string {
         . number_format($chars) . ' chars · ' . number_format($words) . ' words</div>'
         . '</div>';
 
-    $body .= '<details class="token-calc-details"><summary>Details: counts, cost and context per model</summary>';
+    $body .= '<details class="token-calc-details" open><summary>Details: counts, cost and context per model</summary>';
     $body .= '<div class="token-calc-tiles">'
         . $tile('Characters', $chars) . $tile('Bytes', strlen($text)) . $tile('Words', $words)
         . $tile('Lines', $lines) . $tile('Tokens o200k', $counts['o200k_base']) . $tile('Tokens cl100k', $counts['cl100k_base'])

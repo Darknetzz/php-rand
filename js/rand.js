@@ -3188,8 +3188,9 @@ function setTokenCalcHidden($result, hidden) {
 }
 
 function initTokenCalcResult($result) {
-    let open = false;
-    try { open = window.localStorage.getItem(TOKEN_CALC_DETAILS_STORAGE_KEY) === "1"; } catch (e) {}
+    // Open unless the user closed it.
+    let open = true;
+    try { open = window.localStorage.getItem(TOKEN_CALC_DETAILS_STORAGE_KEY) !== "0"; } catch (e) {}
     // "toggle" does not bubble, so bind it on the element itself.
     $result.find(".token-calc-details").prop("open", open).on("toggle", function() {
         try { window.localStorage.setItem(TOKEN_CALC_DETAILS_STORAGE_KEY, this.open ? "1" : "0"); } catch (e) {}
