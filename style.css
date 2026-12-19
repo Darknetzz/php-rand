@@ -724,28 +724,40 @@ th.tablehead,
   height: 1.15em;
   margin-right: 0.45em;
   vertical-align: -0.2em;
-  background-color: currentColor;
+  background-color: var(--brand-color, currentColor);
   -webkit-mask: var(--brand-icon) center / contain no-repeat;
   mask: var(--brand-icon) center / contain no-repeat;
 }
 .brand-icon--claude {
   --brand-icon: url("images/brands/claude.svg");
-  background-color: #d97757;
+}
+[data-brand="claude"],
+.brand-icon--claude {
+  --brand-color: #d97757;
 }
 .brand-icon--openai {
   --brand-icon: url("images/brands/openai.svg");
 }
 .brand-icon--deepseek {
   --brand-icon: url("images/brands/deepseek.svg");
-  background-color: #4d6bfe;
+}
+[data-brand="deepseek"],
+.brand-icon--deepseek {
+  --brand-color: #4d6bfe;
 }
 .brand-icon--google {
   --brand-icon: url("images/brands/google.svg");
-  background-color: #4285f4;
+}
+[data-brand="google"],
+.brand-icon--google {
+  --brand-color: #4285f4;
 }
 .brand-icon--qwen {
   --brand-icon: url("images/brands/qwen.svg");
-  background-color: #615ced;
+}
+[data-brand="qwen"],
+.brand-icon--qwen {
+  --brand-color: #615ced;
 }
 
 /* Tom Select (initIconSelects): match the other large inputs, fit more options. */
@@ -893,8 +905,10 @@ th.tablehead,
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--bs-secondary-color);
-  /* Tint over the dark table colour, so the text stays readable in the light theme. */
-  background-image: linear-gradient(rgba(148, 163, 184, 0.08), rgba(148, 163, 184, 0.08));
+  /* Brand tint over the dark table colour, so the text stays readable in the light theme. */
+  --row-tint: color-mix(in srgb, var(--brand-color, #cbd5e1) 28%, transparent);
+  background-image: linear-gradient(var(--row-tint), var(--row-tint));
+  box-shadow: inset 3px 0 0 var(--brand-color, #cbd5e1);
 }
 .token-calc-table td:first-child {
   white-space: nowrap;

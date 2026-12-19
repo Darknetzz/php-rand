@@ -1678,7 +1678,7 @@ function handle_token_calc(array $req): string {
 
     $rows = '';
     foreach ($groups as $provider => $models) {
-        $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '"><th colspan="6">' . brand_icon($data['brands'][$provider] ?? null) . $h($provider) . '</th></tr>';
+        $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '" data-brand="' . $h($data['brands'][$provider] ?? '') . '"><th colspan="6">' . brand_icon($data['brands'][$provider] ?? null) . $h($provider) . '</th></tr>';
         foreach ($models as $m) {
             $tokens = (int) round($counts[$m['encoding']] * $m['factor']);
             $exact = $m['exact'] && !isset($fallback[$m['encoding']]);
