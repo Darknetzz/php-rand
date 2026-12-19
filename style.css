@@ -716,6 +716,52 @@ th.tablehead,
 }
 
 /* Token Calculator result */
+/* Brand logos (brand_icon(), images/brands): SVG used as a mask, filled with the brand colour. */
+.brand-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.45em;
+  vertical-align: -0.2em;
+  background-color: currentColor;
+  -webkit-mask: var(--brand-icon) center / contain no-repeat;
+  mask: var(--brand-icon) center / contain no-repeat;
+}
+.brand-icon--claude {
+  --brand-icon: url("images/brands/claude.svg");
+  background-color: #d97757;
+}
+.brand-icon--openai {
+  --brand-icon: url("images/brands/openai.svg");
+}
+.brand-icon--deepseek {
+  --brand-icon: url("images/brands/deepseek.svg");
+  background-color: #4d6bfe;
+}
+.brand-icon--google {
+  --brand-icon: url("images/brands/google.svg");
+  background-color: #4285f4;
+}
+.brand-icon--qwen {
+  --brand-icon: url("images/brands/qwen.svg");
+  background-color: #615ced;
+}
+
+/* Tom Select (initIconSelects): match the other large inputs, fit more options. */
+.ts-wrapper.form-select-lg:not(.focus) {
+  border: 2px solid #495057;
+}
+.ts-wrapper .ts-dropdown .ts-dropdown-content {
+  max-height: min(60vh, 32rem);
+}
+.ts-wrapper .ts-dropdown .optgroup-header {
+  font-weight: 600;
+}
+.ts-wrapper .ts-dropdown .optgroup .option {
+  padding: 0.35rem 0.75rem 0.35rem 2rem;
+}
+
 .token-calc-hero {
   text-align: center;
   padding: 0.5rem 0 1rem;
@@ -847,7 +893,8 @@ th.tablehead,
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--bs-secondary-color);
-  background: rgba(148, 163, 184, 0.08);
+  /* Tint over the dark table colour, so the text stays readable in the light theme. */
+  background-image: linear-gradient(rgba(148, 163, 184, 0.08), rgba(148, 163, 184, 0.08));
 }
 .token-calc-table td:first-child {
   white-space: nowrap;

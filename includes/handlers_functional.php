@@ -1662,8 +1662,9 @@ function handle_token_calc(array $req): string {
         . '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="">All</button>';
     $menu = '';
     foreach ($groups as $provider => $models) {
-        $filter .= '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="' . $h($provider) . '">' . $h($provider) . '</button>';
-        $menu .= '<li><h6 class="dropdown-header">' . $h($provider) . '</h6></li>';
+        $brand = brand_icon($data['brands'][$provider] ?? null);
+        $filter .= '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="' . $h($provider) . '">' . $brand . $h($provider) . '</button>';
+        $menu .= '<li><h6 class="dropdown-header">' . $brand . $h($provider) . '</h6></li>';
         foreach ($models as $m) {
             $menu .= '<li><label class="dropdown-item token-calc-model-check"><input type="checkbox" class="form-check-input me-2" value="' . $h($m['id']) . '" checked> ' . $h($m['label']) . '</label></li>';
         }
@@ -1677,7 +1678,7 @@ function handle_token_calc(array $req): string {
 
     $rows = '';
     foreach ($groups as $provider => $models) {
-        $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '"><th colspan="6">' . $h($provider) . '</th></tr>';
+        $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '"><th colspan="6">' . brand_icon($data['brands'][$provider] ?? null) . $h($provider) . '</th></tr>';
         foreach ($models as $m) {
             $tokens = (int) round($counts[$m['encoding']] * $m['factor']);
             $exact = $m['exact'] && !isset($fallback[$m['encoding']]);

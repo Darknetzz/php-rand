@@ -3241,6 +3241,45 @@ $(document).on("change", ".token-calc-model-check input", function() {
 });
 
 /* ===================================================================== */
+/*                       FUNCTION: initIconSelects                        */
+/* ===================================================================== */
+// <select data-icon-select>: brand icons (data-brand on options and optgroups) via
+// Tom Select with Tabler's theme. The native select stays if the CDN can't be reached.
+const TOM_SELECT_SRC = "https://cdn.jsdelivr.net/npm/tom-select@2.7.0/dist/js/tom-select.base.min.js";
+// Order matters: Tabler's file only overrides Tom Select's Bootstrap 5 theme.
+const TOM_SELECT_CSS = [
+    "https://cdn.jsdelivr.net/npm/tom-select@2.7.0/dist/css/tom-select.bootstrap5.min.css",
+    "https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler-vendors.min.css"
+];
+
+function initIconSelects($scope) {
+    const $selects = $scope.find("select[data-icon-select]");
+    if (!$selects.length) {
+        return;
+    }
+    const withIcon = function(className, data, label, escape) {
+        const icon = data.brand ? '<span class="brand-icon brand-icon--' + escape(data.brand) + '" aria-hidden="true"></span>' : "";
+        return '<div class="' + className + '">' + icon + escape(label) + "</div>";
+    };
+    $.when(loadScriptOnce(TOM_SELECT_SRC), ...TOM_SELECT_CSS.map(loadStyleOnce)).then(function() {
+        $selects.each(function() {
+            if (this.tomselect) {
+                return;
+            }
+            new TomSelect(this, {
+                controlInput: null,
+                maxOptions: null,
+                render: {
+                    option: (data, escape) => withIcon("option", data, data.text, escape),
+                    item: (data, escape) => withIcon("item", data, data.text, escape),
+                    optgroup_header: (data, escape) => withIcon("optgroup-header", data, data.label, escape)
+                }
+            });
+        });
+    });
+}
+
+/* ===================================================================== */
 /*                         FUNCTION: loadModule                           */
 /* ===================================================================== */
 function loadModule(moduleName) {
@@ -3275,6 +3314,7 @@ function loadModule(moduleName) {
             ensureEnhancersForScope($mod).always(function() {
                 addRandomDataButtons($mod);
                 initSubnetMaskUi($mod);
+                initIconSelects($mod);
                 initSyntaxHighlightUi($mod);
             });
         }).fail(function() {

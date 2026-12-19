@@ -1,7 +1,7 @@
 <?php
-$tokenGenModels = (require __DIR__ . '/../includes/data/llm_models.php')['models'];
+$tokenGenData = require __DIR__ . '/../includes/data/llm_models.php';
 $tokenGenGroups = [];
-foreach ($tokenGenModels as $m) {
+foreach ($tokenGenData['models'] as $m) {
     $tokenGenGroups[$m['provider']][] = $m;
 }
 ?>
@@ -50,11 +50,12 @@ foreach ($tokenGenModels as $m) {
                     </div>
                     <div class="col-12 col-md-5">
                         <label for="token_gen_model" class="form-label"><strong>Model</strong></label>
-                        <select class="form-select form-select-lg" name="token_gen_model" id="token_gen_model" style="border: 2px solid #495057;">
+                        <select class="form-select form-select-lg" name="token_gen_model" id="token_gen_model" data-icon-select style="border: 2px solid #495057;">
                             <?php foreach ($tokenGenGroups as $provider => $models): ?>
-                                <optgroup label="<?= htmlspecialchars($provider) ?>">
+                                <?php $brand = htmlspecialchars($tokenGenData['brands'][$provider] ?? ''); ?>
+                                <optgroup label="<?= htmlspecialchars($provider) ?>" data-brand="<?= $brand ?>">
                                     <?php foreach ($models as $m): ?>
-                                        <option value="<?= htmlspecialchars($m['id']) ?>"><?= htmlspecialchars($m['label']) ?><?= $m['exact'] ? ' (exact)' : ' (estimate)' ?></option>
+                                        <option value="<?= htmlspecialchars($m['id']) ?>" data-brand="<?= $brand ?>"><?= htmlspecialchars($m['label']) ?><?= $m['exact'] ? ' (exact)' : ' (estimate)' ?></option>
                                     <?php endforeach; ?>
                                 </optgroup>
                             <?php endforeach; ?>

@@ -11,12 +11,20 @@
  *
  * encoding: tiktoken encoding used for the count, or one of LLM_HF_ENCODINGS (the model's own
  *           tokenizer.json; see scripts/update-tokenizers.php).
+ * brands:   icon per provider (images/brands/<icon>.svg, coloured by .brand-icon--<icon> in style.css).
  * exact:    true when the model really uses that encoding; false = estimate (factor applied).
  * factor:   multiplier on the encoding count for estimates (Claude: tokenizer from Opus 4.7 on
  *           uses ~1.0-1.35x as many tokens as older ones; 1.2 is a midpoint).
  */
 return [
     'as_of' => '2026-12-19',
+    'brands' => [
+        'Anthropic' => 'claude',
+        'OpenAI'    => 'openai',
+        'DeepSeek'  => 'deepseek',
+        'Google'    => 'google',
+        'Qwen'      => 'qwen',
+    ],
     'models' => [
         // Anthropic (no public offline tokenizer: estimated)
         ['id' => 'claude-fable-5-2',  'label' => 'Claude Fable 5.2',  'provider' => 'Anthropic', 'encoding' => 'o200k_base', 'exact' => false, 'factor' => 1.2, 'in' => 8.00, 'out' => 40.00, 'context' => 1_000_000],

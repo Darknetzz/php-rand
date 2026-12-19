@@ -27,6 +27,18 @@ function icon($icon = "circle-question-mark", $rem = 1, $color = null, $margin =
 }
 
 /**
+ * Brand logo from images/brands/, coloured by .brand-icon--{$brand} in style.css.
+ *
+ * @param string|null $brand Icon name, e.g. "claude"; null or "" = no icon
+ */
+function brand_icon(?string $brand): string {
+  if ($brand === null || $brand === '') {
+    return '';
+  }
+  return '<span class="brand-icon brand-icon--' . htmlspecialchars($brand, ENT_QUOTES, 'UTF-8') . '" aria-hidden="true"></span>';
+}
+
+/**
  * Bootstrap button color class honoring the global BTN_OUTLINE setting.
  *
  * @param string $color Bootstrap color name, e.g. "primary", "light", "danger"
