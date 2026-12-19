@@ -31,6 +31,7 @@ All notable changes to this project are documented in this file.
     - Markdown line breaks no longer change after the changelog has been opened.
 - **Fix: tools with an unnamed submit button** – Submitting Levenshtein Distance, Diff, the Token Calculator or another tool whose submit button has no `name` sent an empty `action`, which failed with "No handler found for action ''". `js/rand.js` now only adds the clicked button's value when the button has a name.
 - **Clearer request errors** – When a tool's request fails, the result now says "Could not reach the server" (no answer: server down, offline or blocked) or shows the HTTP status, instead of "Error: error" (`submitToolForm()` in `js/rand.js`).
+- **Fix: PHP 8.6 deprecation notices** – Removed the unused `mb_regex_encoding()` call from `includes/config.php`; PHP 8.6 deprecates it and printed a notice on every page and tool result.
 - **Dependency updates** – Tabler 1.8.4, Lucide icons 1.94.0, marked 18.4.2, highlight.js 11.13.0 and `symfony/yaml` 8.2.2.
 
 <details>
