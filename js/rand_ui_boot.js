@@ -4,7 +4,7 @@
  */
 (function () {
     var KEY = "randUiPrefs";
-    var DEFAULTS = { theme: "dark", uiScale: 0.92, spaceScale: 1 };
+    var DEFAULTS = { theme: "dark", uiScale: 0.92, spaceScale: 1, sound: true };
     var SCALE_OPTIONS = [0.8, 0.85, 0.92, 1, 1.08, 1.16];
     var SPACE_SCALE_OPTIONS = [0.85, 0.95, 1, 1.1, 1.2];
 
@@ -44,9 +44,10 @@
                 ss = DEFAULTS.spaceScale;
             }
             p.spaceScale = snapSpaceScale(ss);
+            p.sound = p.sound !== false;
             return p;
         } catch (e) {
-            return { theme: DEFAULTS.theme, uiScale: DEFAULTS.uiScale, spaceScale: DEFAULTS.spaceScale };
+            return { theme: DEFAULTS.theme, uiScale: DEFAULTS.uiScale, spaceScale: DEFAULTS.spaceScale, sound: DEFAULTS.sound };
         }
     }
 
@@ -68,6 +69,7 @@
         p.uiScale = snapScale(isNaN(s) ? DEFAULTS.uiScale : s);
         var ss = parseFloat(p.spaceScale, 10);
         p.spaceScale = snapSpaceScale(isNaN(ss) ? DEFAULTS.spaceScale : ss);
+        p.sound = p.sound !== false;
         localStorage.setItem(KEY, JSON.stringify(p));
         apply(p);
     }

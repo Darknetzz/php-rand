@@ -3065,6 +3065,7 @@ function navigate(to) {
         initSyntaxHighlightUi($(normalizedTo));
         initResultHistoryUi($(normalizedTo));
         refreshClientCryptoGeneratorUi($(normalizedTo));
+        addSoundButton($(normalizedTo), moduleName);
         addModuleHelpButton($(normalizedTo), moduleName);
     };
 
@@ -3120,6 +3121,79 @@ function addModuleHelpButton($scope, moduleName) {
     });
     $header.addClass("has-module-help").append($btn);
 }
+
+/* ===================================================================== */
+/*                  Sounds (js/rand_sound.js) and mute controls           */
+/* ===================================================================== */
+const SOUND_MODULES = ["spin_the_wheel", "magic_8ball", "dice_roller", "coin_flip", "card_draw", "list_shuffler"];
+const SOUND_ACTIONS = ["eightball", "dice_roll", "coin_flip", "card_draw", "list_shuffle"];
+const DICE_SOUND_MAX = 16;
+
+function prefersReducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function playSound(name, opts) {
+    if (window.randSound) {
+        window.randSound.play(name, opts);
+    }
+}
+
+/** Add a speaker (mute) button to the header of tools that make sounds. */
+function addSoundButton($scope, moduleName) {
+    if (!window.randSound || !SOUND_MODULES.includes(moduleName) || $scope.find(".module-sound-btn").length) {
+        return;
+    }
+    $scope.find(".card-header").first().addClass("has-module-help").append($("<button>", {
+        type: "button",
+        class: "btn btn-sm btn-outline-secondary module-sound-btn",
+        "aria-label": "Sounds",
+        html: "<i style='font-size: 1.5rem;' aria-hidden='true'></i>"
+    }));
+    syncSoundControls();
+}
+
+function syncSoundControls() {
+    const on = !!window.randSound && window.randSound.isEnabled();
+    $("#randPrefSound").prop("checked", on);
+    $(".module-sound-btn")
+        .attr({ "aria-pressed": String(on), title: on ? "Mute sounds" : "Turn sounds on" })
+        .find("i").attr("class", on ? "icon-volume-2" : "icon-volume-x");
+}
+
+/** Sounds for a finished 8-ball, card or shuffle request; silent for validation errors. */
+function playResultSound(action, $response) {
+    const still = prefersReducedMotion();
+    if (action === "eightball") {
+        const $ball = $response.find(".eightball");
+        if ($ball.length) {
+            if (!still) {
+                playSound("ball-shake");
+            }
+            const tone = ["positive", "negative"].find(function(t) { return $ball.hasClass("eightball-" + t); });
+            // The answer fades in 0.6 s after the shake starts (style.css).
+            playSound("ball-reveal", { delay: still ? 0 : 0.6, tone: tone || "neutral" });
+        }
+    } else if (action === "card_draw") {
+        // Matches the staggered card-deal animation: 0.06 s apart, at most 20 steps.
+        const cards = Math.min($response.find(".playing-card").length, still ? 1 : 21);
+        for (let i = 0; i < cards; i++) {
+            playSound("card", { delay: still ? 0 : 0.2 + i * 0.06 });
+        }
+    } else if (action === "list_shuffle" && !$response.find(".alert-danger, .text-danger-emphasis").length) {
+        playSound("shuffle");
+    }
+}
+
+$(document).on("click", ".module-sound-btn", function() {
+    window.randSound.setEnabled(!window.randSound.isEnabled());
+});
+$(document).on("change", "#randPrefSound", function() {
+    if (window.randSound) {
+        window.randSound.setEnabled(this.checked);
+    }
+});
+document.addEventListener("randsoundchange", syncSoundControls);
 
 function loadModuleHelp(moduleName) {
     const $modal = $("#moduleHelpModal");
@@ -3811,7 +3885,8 @@ function buildDie(result, sides, size, labels) {
     };
 }
 
-function animateDie(parts) {
+// `sound` (optional) is {name, volume}, played each time the die hits the table.
+function animateDie(parts, sound) {
     const tilt = randomBetween(-7, 7);
     const restDie = "rotate(" + tilt + "deg)";
     parts.solid.style.transform = parts.rest;
@@ -3821,7 +3896,7 @@ function animateDie(parts) {
             parts.badge.classList.add("dice-result-badge-shown");
         }
     };
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (prefersReducedMotion()) {
         showBadge();
         return Promise.resolve();
     }
@@ -3842,6 +3917,12 @@ function animateDie(parts) {
         hop(-7, 0.88, 0),
         hop(0, 1, 0)
     ], timing);
+    if (sound) {
+        // Offsets where hop() is back at 0, each bounce softer than the last.
+        [[0.42, 1], [0.76, 0.5], [1, 0.25]].forEach(function(hit) {
+            playSound(sound.name, { delay: (timing.delay + timing.duration * hit[0]) / 1000, volume: sound.volume * hit[1] });
+        });
+    }
     return Promise.all([tumble.finished, bounce.finished]).then(showBadge);
 }
 
@@ -3872,7 +3953,18 @@ function renderDiceRoll($response) {
     dice.forEach(function(parts) { tray.appendChild(parts.die); });
 
     $roll.addClass("dice-roll-rolling");
-    return Promise.all(dice.map(animateDie)).finally(function() {
+    const soundName = labels ? "coin" : "dice";
+    if (prefersReducedMotion()) {
+        playSound(soundName);
+    } else if (labels) {
+        playSound("coin-flip");
+    }
+    // A big roll sounds the same with a handful of audible dice.
+    const audible = Math.min(dice.length, DICE_SOUND_MAX);
+    const sound = { name: soundName, volume: Math.pow(audible, -0.25) };
+    return Promise.all(dice.map(function(parts, i) {
+        return animateDie(parts, i < audible ? sound : null);
+    })).finally(function() {
         $roll.removeClass("dice-roll-rolling");
     });
 }
@@ -4013,6 +4105,8 @@ function initResultHistoryUi($scope) {
 /*                        FUNCTION: document.ready                       */
 /* ===================================================================== */
 $(document).ready(function() {
+
+    syncSoundControls();
 
     if (window.randUiPrefs) {
         var p0 = window.randUiPrefs.read();
@@ -4198,9 +4292,14 @@ $(document).ready(function() {
             };
         }
 
-        if (["eightball", "card_draw"].includes(form.data("action") || "")) {
+        const soundAction = form.data("action") || "";
+        if (window.randSound && SOUND_ACTIONS.includes(soundAction)) {
+            window.randSound.unlock();
+        }
+        if (["eightball", "card_draw", "list_shuffle"].includes(soundAction)) {
             submitOpts.onSuccess = function(dataOut) {
                 showData(responseDiv, dataOut);
+                playResultSound(soundAction, responseDiv);
                 // CSS reveal/deal animation: add to "Recent results" once it has finished.
                 const animations = responseDiv[0].getAnimations ? responseDiv[0].getAnimations({ subtree: true }) : [];
                 Promise.allSettled(animations.map(function(a) { return a.finished; }))

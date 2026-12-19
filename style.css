@@ -2082,7 +2082,12 @@ th.tablehead,
   flex-wrap: wrap;
 }
 
-.module-help-btn {
+.module-help-btn,
+.module-sound-btn {
   margin-left: auto;
   line-height: 1;
+}
+
+.module-sound-btn + .module-help-btn {
+  margin-left: 0;
 }

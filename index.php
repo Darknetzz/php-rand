@@ -171,6 +171,7 @@ include_once("modules/dashboard.php");
     </footer>
 </body>
 
+<script defer src="js/rand_sound.js"></script>
 <script defer src="js/rand.js"></script>
 
 <script>

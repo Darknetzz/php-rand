@@ -242,6 +242,8 @@ HTML,
 <h3 class="h5 mt-4">Split into slices</h3>
 <p>Only works with <strong>Use weights</strong> on. Each weight unit becomes its own equal slice, spread around the wheel instead of one big block, so A = 3, B = 1 is drawn as A, B, A, A. The odds stay the same.</p>
 <p class="text-muted small mb-0">Without weights, every slice is the same size and the winner is the slice under the pointer when the wheel stops.</p>
+<h3 class="h5 mt-4">Sounds</h3>
+<p>The wheel ticks as slices pass the pointer and plays a short tune for the winner. The speaker button at the top turns sounds off or on for all tools, as does <strong>Sounds</strong> in the sidebar settings. The choice is remembered in your browser.</p>
 HTML,
     'dice_roller' => <<<'HTML'
 <h3 class="h5">Number of dice and Sides per die</h3>
@@ -262,6 +264,8 @@ HTML,
 <p>By default rolls use PHP's <code>random_int()</code> on the server, which is cryptographically secure. With <strong>Use custom seed</strong> on and a seed of 1&ndash;17 digits, the roll uses seeded <code>mt_rand()</code>: the same seed and dice give the same rolls, but they are not secure. An invalid seed is replaced with a generated one, and the tool shows the seed it used.</p>
 <h3 class="h5 mt-4">Recent results</h3>
 <p>Your last 20 rolls are listed below the form. They are kept in your browser only. <strong>Clear history</strong> empties the list. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
+<h3 class="h5 mt-4">Sounds</h3>
+<p>The dice clack as they bounce. The speaker button at the top turns sounds off or on for all tools, as does <strong>Sounds</strong> in the sidebar settings. The choice is remembered in your browser.</p>
 HTML,
     'coin_flip' => <<<'HTML'
 <h3 class="h5">Options</h3>
@@ -271,6 +275,8 @@ HTML,
 </ul>
 <h3 class="h5 mt-4">Recent results</h3>
 <p>Your last 20 flips are listed below the form, with a running heads/tails tally and percentages. The tally keeps counting after old flips drop off the list. Both are kept in your browser only; <strong>Clear history</strong> resets them. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
+<h3 class="h5 mt-4">Sounds</h3>
+<p>The coins ring when flipped and clink as they land. The speaker button at the top turns sounds off or on for all tools, as does <strong>Sounds</strong> in the sidebar settings. The choice is remembered in your browser.</p>
 HTML,
     'card_draw' => <<<'HTML'
 <h3 class="h5">Options</h3>
@@ -281,6 +287,8 @@ HTML,
 </ul>
 <h3 class="h5 mt-4">Result</h3>
 <p>The cards are dealt on screen, with a copyable list such as <code>A&spades;, 10&hearts;, Red joker</code>. Your last 20 draws are listed under <strong>Recent results</strong>, kept in your browser only; <strong>Clear history</strong> empties the list. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
+<h3 class="h5 mt-4">Sounds</h3>
+<p>Each card snaps as it is dealt. The speaker button at the top turns sounds off or on for all tools, as does <strong>Sounds</strong> in the sidebar settings. The choice is remembered in your browser.</p>
 HTML,
     'magic_8ball' => <<<'HTML'
 <h3 class="h5">Options</h3>
@@ -290,6 +298,8 @@ HTML,
 <li><strong>Use custom seed</strong>: answers are picked on the server with PHP's <code>random_int()</code>. Turn this on and enter 1&ndash;17 digits to use seeded <code>mt_rand()</code>, so the same seed always gives the same answer. An invalid seed is replaced with a generated one and shown.</li>
 </ul>
 <p>Press <strong>Shake</strong> to get an answer. Your last 20 answers are listed under <strong>Recent results</strong>, kept in your browser only; <strong>Clear history</strong> empties the list. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
+<h3 class="h5 mt-4">Sounds</h3>
+<p>The ball sloshes when shaken, and the chime with the answer differs for positive, neutral and negative answers. The speaker button at the top turns sounds off or on for all tools, as does <strong>Sounds</strong> in the sidebar settings. The choice is remembered in your browser.</p>
 HTML,
     'placeholder_data' => <<<'HTML'
 <h3 class="h5">Lorem ipsum</h3>
@@ -336,6 +346,8 @@ HTML,
 <p>Example: 10 names with <strong>Items per group</strong> = 4 gives 3 groups of 4, 3 and 3.</p>
 <h3 class="h5 mt-4">Use custom seed</h3>
 <p>By default the shuffle uses <code>random_int()</code> (cryptographically secure). With a seed (1&ndash;17 digits) it uses <code>mt_rand()</code>, so the same list, settings and seed always give the same result. An invalid seed is replaced by a generated one, with a warning. Seeded results are not secure, so don't use them for draws where fairness matters.</p>
+<h3 class="h5 mt-4">Sounds</h3>
+<p>You hear a card riffle when the list is shuffled. The speaker button at the top turns sounds off or on for all tools, as does <strong>Sounds</strong> in the sidebar settings. The choice is remembered in your browser.</p>
 HTML,
     'openssl' => <<<'HTML'
 <h3 class="h5">What it does</h3>

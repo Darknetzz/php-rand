@@ -395,6 +395,10 @@ $navHTML .= '
               <option value="1.2">Relaxed (120%)</option>
             </select>
           </div>
+          <div class="form-check form-switch mt-3 mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="randPrefSound" checked>
+            <label class="form-check-label small" for="randPrefSound">Sounds</label>
+          </div>
         </div>
       </div>
       <a class="rand-nav-link" target="_blank" rel="noopener noreferrer" href="' . REPO_URL . '">' . icon('git-fork') . '<span>GitHub</span></a>
