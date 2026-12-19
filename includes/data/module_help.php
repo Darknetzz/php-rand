@@ -255,7 +255,7 @@ HTML,
 <h3 class="h5 mt-4">Use custom seed</h3>
 <p>By default rolls use PHP's <code>random_int()</code> on the server, which is cryptographically secure. With <strong>Use custom seed</strong> on and a seed of 1&ndash;17 digits, the roll uses seeded <code>mt_rand()</code>: the same seed and dice give the same rolls, but they are not secure. An invalid seed is replaced with a generated one, and the tool shows the seed it used.</p>
 <h3 class="h5 mt-4">Recent results</h3>
-<p>Your last 20 rolls are listed below the form. They are kept in your browser only. <strong>Clear history</strong> empties the list.</p>
+<p>Your last 20 rolls are listed below the form. They are kept in your browser only. <strong>Clear history</strong> empties the list. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
 HTML,
     'coin_flip' => <<<'HTML'
 <h3 class="h5">Options</h3>
@@ -264,7 +264,7 @@ HTML,
 <li><strong>Use custom seed</strong>: flips use PHP's <code>random_int()</code> on the server, which is cryptographically secure. Turn this on and enter 1&ndash;17 digits to use seeded <code>mt_rand()</code> instead, so the same seed gives the same flips (not secure). An invalid seed is replaced with a generated one and shown.</li>
 </ul>
 <h3 class="h5 mt-4">Recent results</h3>
-<p>Your last 20 flips are listed below the form, with a running heads/tails tally and percentages. The tally keeps counting after old flips drop off the list. Both are kept in your browser only; <strong>Clear history</strong> resets them.</p>
+<p>Your last 20 flips are listed below the form, with a running heads/tails tally and percentages. The tally keeps counting after old flips drop off the list. Both are kept in your browser only; <strong>Clear history</strong> resets them. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
 HTML,
     'card_draw' => <<<'HTML'
 <h3 class="h5">Options</h3>
@@ -274,7 +274,7 @@ HTML,
 <li><strong>Use custom seed</strong>: the deck is shuffled on the server with PHP's <code>random_int()</code>, which is cryptographically secure. Turn this on and enter 1&ndash;17 digits to use seeded <code>mt_rand()</code> instead, so the same seed gives the same cards (not secure). An invalid seed is replaced with a generated one and shown.</li>
 </ul>
 <h3 class="h5 mt-4">Result</h3>
-<p>The cards are dealt on screen, with a copyable list such as <code>A&spades;, 10&hearts;, Red joker</code>. Your last 20 draws are listed under <strong>Recent results</strong>, kept in your browser only; <strong>Clear history</strong> empties the list.</p>
+<p>The cards are dealt on screen, with a copyable list such as <code>A&spades;, 10&hearts;, Red joker</code>. Your last 20 draws are listed under <strong>Recent results</strong>, kept in your browser only; <strong>Clear history</strong> empties the list. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
 HTML,
     'magic_8ball' => <<<'HTML'
 <h3 class="h5">Options</h3>
@@ -283,7 +283,7 @@ HTML,
 <li><strong>Answers</strong>: <em>8-ball</em> (default) picks one of 20 answers: 10 positive, 5 neutral and 5 negative. <em>Plain yes / no</em> gives Yes or No with equal odds.</li>
 <li><strong>Use custom seed</strong>: answers are picked on the server with PHP's <code>random_int()</code>. Turn this on and enter 1&ndash;17 digits to use seeded <code>mt_rand()</code>, so the same seed always gives the same answer. An invalid seed is replaced with a generated one and shown.</li>
 </ul>
-<p>Press <strong>Shake</strong> to get an answer. Your last 20 answers are listed under <strong>Recent results</strong>, kept in your browser only; <strong>Clear history</strong> empties the list.</p>
+<p>Press <strong>Shake</strong> to get an answer. Your last 20 answers are listed under <strong>Recent results</strong>, kept in your browser only; <strong>Clear history</strong> empties the list. Times are relative, such as <em>5 minutes ago</em>; hover over or click one for the full date.</p>
 HTML,
     'placeholder_data' => <<<'HTML'
 <h3 class="h5">Lorem ipsum</h3>

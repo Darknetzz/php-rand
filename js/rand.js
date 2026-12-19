@@ -3887,6 +3887,41 @@ function recordResultHistory($response) {
     addResultHistory(el.dataset.historyTool, el.dataset.historyText || "", tally);
 }
 
+const RESULT_HISTORY_UNITS = [["year", 365], ["month", 30], ["week", 7], ["day", 1]];
+
+// "just now", "5 minutes ago", "yesterday", "3 weeks ago"
+function formatRelativeTime(ms) {
+    const minutes = Math.floor((Date.now() - ms) / 60000);
+    if (minutes < 1) {
+        return "just now";
+    }
+    const exact = new Intl.RelativeTimeFormat("en");
+    if (minutes < 60) {
+        return exact.format(-minutes, "minute");
+    }
+    if (minutes < 24 * 60) {
+        return exact.format(-Math.floor(minutes / 60), "hour");
+    }
+    // Calendar days, so "yesterday" is never the day before yesterday
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86400000);
+    if (days === 1) {
+        return "yesterday";
+    }
+    const [unit, size] = RESULT_HISTORY_UNITS.find(function(entry) { return days >= entry[1]; });
+    return exact.format(-Math.floor(days / size), unit);
+}
+
+function formatFullDateTime(ms) {
+    return new Date(ms).toLocaleString(undefined, { dateStyle: "full", timeStyle: "medium" });
+}
+
+// Set the label of a .rand-history-time button: relative, or the full date once clicked
+function updateHistoryTime(button) {
+    const ms = Date.parse($(button).find("time").attr("datetime"));
+    const label = button.classList.contains("is-full") ? formatFullDateTime(ms) : formatRelativeTime(ms);
+    $(button).find("time").text(label);
+}
+
 function renderResultHistory(tool) {
     const data = readResultHistory(tool);
     $(".rand-history").filter(function() { return this.dataset.history === tool; }).each(function() {
@@ -3916,9 +3951,11 @@ function renderResultHistory(tool) {
 
         const $list = $("<ol>", { class: "rand-history-list" });
         data.items.forEach(function(item) {
-            const when = new Date(item.t);
+            const $time = $("<button>", { type: "button", class: "rand-history-time", title: formatFullDateTime(item.t) })
+                .append($("<time>", { datetime: new Date(item.t).toISOString() }));
+            updateHistoryTime($time[0]);
             $list.append($("<li>")
-                .append($("<time>", { datetime: when.toISOString(), text: when.toLocaleTimeString() }))
+                .append($time)
                 .append($("<span>", { text: item.text })));
         });
         $box.append($list).prop("hidden", false);
@@ -4248,6 +4285,15 @@ $(document).ready(function() {
         } catch (e) {}
         renderResultHistory(tool);
     });
+
+    // Click a time in the list to switch between relative time and full date
+    $(document).on("click", ".rand-history-time", function() {
+        this.classList.toggle("is-full");
+        updateHistoryTime(this);
+    });
+    window.setInterval(function() {
+        $(".rand-history-time:not(.is-full)").each(function() { updateHistoryTime(this); });
+    }, 30000);
 
     // Seed switch (seed_field_html()): show the seed input only while it is on
     $(document).on("change", "[data-seed-toggle]", function() {

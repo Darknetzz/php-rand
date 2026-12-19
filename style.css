@@ -1237,9 +1237,27 @@ th.tablehead,
   border-bottom: 1px dashed var(--bs-border-color);
 }
 
-.rand-history-list time {
+.rand-history-time {
   flex: none;
+  align-self: flex-start;
+  min-width: 15ch;
+  max-width: 60%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--bs-secondary-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rand-history-time:hover {
+  text-decoration: underline dotted;
+}
+
+.rand-history-time:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
 /* Coin Flip: gold coins (modules/coin_flip.php). */
