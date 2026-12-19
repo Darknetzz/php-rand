@@ -38,7 +38,7 @@ return [
     <li><strong>OpenAI GPT-5.x</strong>: tiktoken <code>o200k_base</code>.</li>
     <li><strong>DeepSeek V4.1 Flash</strong>, <strong>Gemma 4 26B</strong> and <strong>Qwen3.8 27B</strong>: the <code>tokenizer.json</code> published with each model.</li>
 </ul>
-<p>Counts marked &asymp; are estimates: Claude has no public offline tokenizer, and the GPT-6 encoding is not published. An exact model also shows &asymp; if the text has a stretch of more than 200,000 characters without a break, which is too long to tokenize.</p>
+<p>Counts marked &asymp; are estimates: Claude has no public offline tokenizer, and the GPT-6 encoding is not published. An exact model also shows &asymp; if the text has a stretch of more than 200,000 characters without a break (about 67,000 for Chinese or Japanese), which is too long to tokenize.</p>
 <p>Every count is for the text only. BOS, role and chat-template tokens are not included, so a real chat request is slightly larger. Special tokens written in the text, such as <code>&lt;|im_end|&gt;</code>, count as ordinary text.</p>
 <p>Line breaks are counted as <code>\n</code>, the way a prompt is usually sent, although the browser submits them as <code>\r\n</code>.</p>
 <h3 class="h5 mt-4">Generate</h3>

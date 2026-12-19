@@ -712,7 +712,7 @@ function relative_time_format_instant(DateTimeImmutable $dt): array {
 /** What every count in the Token Calculator covers. */
 const LLM_TOKEN_SCOPE_NOTE = 'Counts are for the text only: BOS, role and chat-template tokens are not included, and special tokens written in the text count as ordinary text.';
 
-/** Encodings counted by HfBpeEncoder instead of tiktoken (data in includes/data/tokenizers/). */
+/** Encodings counted by HfBpeEncoder instead of TiktokenBpeEncoder (data in includes/data/tokenizers/). */
 const LLM_HF_ENCODINGS = ['deepseek_v4', 'gemma4', 'qwen3'];
 
 /**
@@ -723,8 +723,7 @@ const LLM_HF_ENCODINGS = ['deepseek_v4', 'gemma4', 'qwen3'];
  * Returns null if the encoder cannot be loaded or cannot handle the text.
  */
 function llm_token_count(string $text, string $encoding): ?int {
-    static $provider = null;
-    static $hfEncoders = [];
+    static $encoders = [];
     static $cache = [];
     if ($text === '') {
         return 0;
@@ -734,16 +733,16 @@ function llm_token_count(string $text, string $encoding): ?int {
         return $cache[$key];
     }
     try {
-        if (in_array($encoding, LLM_HF_ENCODINGS, true)) {
-            require_once __DIR__ . '/hf_bpe_encoder.php';
-            $hfEncoders[$encoding] ??= new HfBpeEncoder($encoding, __DIR__ . '/data/tokenizers');
-            return $cache[$key] = $hfEncoders[$encoding]->countTokens($text);
+        if (!isset($encoders[$encoding])) {
+            if (in_array($encoding, LLM_HF_ENCODINGS, true)) {
+                require_once __DIR__ . '/hf_bpe_encoder.php';
+                $encoders[$encoding] = new HfBpeEncoder($encoding, __DIR__ . '/data/tokenizers');
+            } else {
+                require_once __DIR__ . '/tiktoken_bpe_encoder.php';
+                $encoders[$encoding] = new TiktokenBpeEncoder($encoding, __DIR__ . '/data/tiktoken');
+            }
         }
-        if ($provider === null) {
-            $provider = new \Yethee\Tiktoken\EncoderProvider();
-            $provider->setVocabCache(__DIR__ . '/data/tiktoken');
-        }
-        return $cache[$key] = count($provider->get($encoding)->encode($text));
+        return $cache[$key] = $encoders[$encoding]->countTokens($text);
     } catch (\Throwable $e) {
         error_log('llm_token_count(' . $encoding . '): ' . $e->getMessage());
         return null;
