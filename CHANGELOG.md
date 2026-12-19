@@ -8,6 +8,14 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
+_Add entries here during development; rotate into a dated release section when tagging._
+
+---
+
+## [v1.8.0] (2026-12-19)
+
+### Major Features
+
 - **Sounds for the playful tools** – Spin The Wheel ticks and plays a tune for the winner, the Magic 8-Ball sloshes and chimes (differently for positive, neutral and negative answers), and Dice Roller, Coin Flip, Card Draw and List Shuffler have matching effects. Sounds are on by default; the speaker button in those tools' headers or **Sounds** in the sidebar settings mutes them all, and the choice is remembered. With reduced motion set, only a short result sound plays. The effects are synthesized in the browser (`js/rand_sound.js`), so no audio files are loaded.
 - **About: GitHub link and commit** – The About modal has the same **GitHub** pill button as the dashboard (`github_button()` in `includes/functions.php`), replacing **Live demo**, and a **Commit** row linking to the commit the install runs. Development images now show the version they are based on, e.g. "v1.7.0 (dev)", instead of only "dev". The sidebar and dashboard GitHub links use the repository's current name (`REPO_URL` in `includes/config.php`).
 - **YAML extension in the Docker image** – The image now includes the native PHP `yaml` extension, which About listed as missing.
