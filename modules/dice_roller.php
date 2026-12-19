@@ -18,7 +18,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="dice_sides">Sides per die</label>
-                        <input type="number" name="dice_sides" id="dice_sides" class="form-control form-control-lg" value="6" min="<?= DICE_MIN_SIDES ?>" max="<?= DICE_MAX_SIDES ?>" required style="font-family: monospace; font-size: 1.5rem;">
+                        <input type="number" data-number-format="integer" name="dice_sides" id="dice_sides" class="form-control form-control-lg" value="6" min="<?= DICE_MIN_SIDES ?>" max="<?= DICE_MAX_SIDES ?>" required style="font-family: monospace; font-size: 1.5rem;">
                         <small class="text-muted"><?= DICE_MIN_SIDES ?>–<?= DICE_MAX_SIDES ?> sides</small>
                     </div>
                 </div>

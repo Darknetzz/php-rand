@@ -690,7 +690,7 @@ function entropy_badge_html(float $bits): string {
     default => ['Very strong', 'success'],
   };
   return "<span class='badge text-bg-{$color} entropy-badge' title='Entropy: how many guesses an attacker who knows the method needs (2^bits)'>"
-    . icon('shield') . ' ' . number_format($bits, 1) . " bits &middot; {$label}</span>";
+    . icon('shield') . ' ' . num_html($bits, 1) . " bits &middot; {$label}</span>";
 }
 
 /**
@@ -2454,6 +2454,21 @@ function resolve_rng_seed(?string $customSeed): array {
   ];
 }
 
+/**
+ * A number for display: js/rand_number.js shows it in the visitor's number format, and
+ * Copy gives the raw digits. Only for HTML; use number_format() in attributes and plain text.
+ *
+ * @param int|float|string $n Number, or a digit string too long for an int
+ * @param int|null $decimals Fixed number of decimals; null keeps ints and strings as they are
+ */
+function num_html(int|float|string $n, ?int $decimals = null): string {
+  $raw = is_float($n) || $decimals !== null ? number_format((float) $n, $decimals ?? 0, '.', '') : (string) $n;
+  $shown = preg_match('/^([+-]?)(\d+)(\.\d+)?$/', $raw, $m)
+    ? $m[1] . preg_replace('/\B(?=(\d{3})+$)/', ',', $m[2]) . ($m[3] ?? '')
+    : $raw;
+  return '<span class="rand-num" data-num="' . htmlspecialchars($raw, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($shown, ENT_QUOTES, 'UTF-8') . '</span>';
+}
+
 /* ===================================================================== */
 /*                     FUNCTION: joinNumGenResults                        */
 /* ===================================================================== */
@@ -2475,6 +2490,27 @@ function joinNumGenResults(array $results, string $separator): string {
     $strings = array_map(fn($s) => str_pad($s, $maxLen, ' ', STR_PAD_LEFT), $strings);
   }
   return implode($separator, $strings);
+}
+
+/**
+ * joinNumGenResults() as HTML with formatted numbers. Null when the separator could be read
+ * as part of a number ("1,234, 5,678"); the caller then shows the plain text.
+ */
+function join_numgen_results_html(array $results, string $separator): ?string {
+  if (count($results) === 1) {
+    return num_html($results[0]);
+  }
+  if (preg_match("/^[ ,.']*\\z/", $separator)) {
+    return null;
+  }
+  if ($separator !== "\n") {
+    return implode(htmlspecialchars($separator, ENT_QUOTES, 'UTF-8'), array_map('num_html', $results));
+  }
+  // Right-aligned by the grid; the padding only matters for copied text.
+  $width = max(array_map(fn($r) => strlen((string) $r), $results));
+  return '<span class="rand-num-col">'
+    . implode("\n", array_map(fn($r) => str_repeat(' ', $width - strlen((string) $r)) . num_html($r), $results))
+    . '</span>';
 }
 
 /* ===================================================================== */

@@ -33,11 +33,11 @@
                     </div>
                     <div class="numgen-numeric-range col-md-6">
                         <label class="form-label">From</label>
-                        <input type="number" name="numgenfrom" class="form-control form-control-lg" value="<?= htmlspecialchars($fromValue) ?>" placeholder="1" style="font-family: monospace; font-size: 1.5rem;">
+                        <input type="number" data-number-format="integer" name="numgenfrom" class="form-control form-control-lg" value="<?= htmlspecialchars($fromValue) ?>" placeholder="1" style="font-family: monospace; font-size: 1.5rem;">
                     </div>
                     <div class="numgen-numeric-range col-md-6">
                         <label class="form-label">To</label>
-                        <input type="number" name="numgento" class="form-control form-control-lg" value="<?= htmlspecialchars($toValue) ?>" placeholder="100" style="font-family: monospace; font-size: 1.5rem;">
+                        <input type="number" data-number-format="integer" name="numgento" class="form-control form-control-lg" value="<?= htmlspecialchars($toValue) ?>" placeholder="100" style="font-family: monospace; font-size: 1.5rem;">
                     </div>
                     <div class="numgen-digits-range col-12" style="display: none;">
                         <label class="form-label">Length</label>

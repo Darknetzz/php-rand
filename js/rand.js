@@ -72,6 +72,7 @@ function initSshKeyOutputFormatUi($root) {
 function showData(obj, data) {
     if (obj.is("div")) {
         obj.html(data);
+        window.randNumber.refresh(obj);
         if (typeof window.refreshCopyUiAvailability === "function") {
             window.refreshCopyUiAvailability(obj[0]);
         }
@@ -3386,6 +3387,8 @@ function loadModule(moduleName) {
             $placeholder.replaceWith(html);
             const $mod = $(selector);
             ensureEnhancersForScope($mod).always(function() {
+                window.randNumber.initInputs($mod);
+                window.randNumber.refresh($mod);
                 addRandomDataButtons($mod);
                 initSubnetMaskUi($mod);
                 initIconSelects($mod);
@@ -4130,6 +4133,12 @@ $(document).ready(function() {
             window.randUiPrefs.save(p);
             $("#randPrefSpaceScale").val(String(window.randUiPrefs.read().spaceScale));
         });
+        $("#randPrefNumberFormat").val(p0.numberFormat).on("change.randUiPrefs", function () {
+            var p = window.randUiPrefs.read();
+            p.numberFormat = $(this).val();
+            window.randUiPrefs.save(p);
+            window.randNumber.refresh(document);
+        });
     }
 
     var tz = getTimeZone();
@@ -4334,7 +4343,7 @@ $(document).ready(function() {
         if (!copyableId || !inputName) return;
         var contentEl = document.getElementById(copyableId);
         if (!contentEl) return;
-        var text = (contentEl.textContent || contentEl.innerText || '').replace(/\r\n/g, '\n');
+        var text = window.randNumber.rawText(contentEl).replace(/\r\n/g, '\n');
         var $input = $form.find('[name="' + inputName + '"]');
         if (!$input.length) return;
 
@@ -5595,7 +5604,7 @@ function createRandomDataButton($input, options = {}) {
         const formAction = (($form.attr('data-action') || '') + '').toLowerCase();
         const inputType = $input.is('textarea')
             ? 'textarea'
-            : ($input.is('select') ? 'select' : $input.attr('type'));
+            : ($input.is('select') ? 'select' : (window.randNumber.isManaged($input[0]) ? 'number' : $input.attr('type')));
         const placeholder = $input.attr('placeholder') || '';
         const randomData = generateRandomData(inputType, placeholder, $input);
         $input.val(randomData).trigger('change').trigger('input');

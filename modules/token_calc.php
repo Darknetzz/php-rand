@@ -22,11 +22,11 @@ foreach ($tokenGenData['models'] as $m) {
                 <div class="row g-3 mb-3">
                     <div class="col-12 col-md-6">
                         <label for="token_output" class="form-label"><strong>Expected output tokens</strong></label>
-                        <input type="number" class="form-control form-control-lg" name="token_output" id="token_output" value="0" min="0" step="1" style="border: 2px solid #495057;">
+                        <input type="number" data-number-format="integer" class="form-control form-control-lg" name="token_output" id="token_output" value="0" min="0" step="1" style="border: 2px solid #495057;">
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="token_calls" class="form-label"><strong>Number of calls</strong></label>
-                        <input type="number" class="form-control form-control-lg" name="token_calls" id="token_calls" value="1" min="1" step="1" style="border: 2px solid #495057;">
+                        <input type="number" data-number-format="integer" class="form-control form-control-lg" name="token_calls" id="token_calls" value="1" min="1" step="1" style="border: 2px solid #495057;">
                     </div>
                 </div>
                 <button type="submit" class="btn btn-primary w-100 mb-4"><?= icon("calculator") ?> Count Tokens</button>
@@ -46,7 +46,7 @@ foreach ($tokenGenData['models'] as $m) {
                 <div class="row g-3 mb-3 align-items-end">
                     <div class="col-12 col-md-4">
                         <label for="token_gen_target" class="form-label"><strong>Tokens</strong></label>
-                        <input type="number" class="form-control form-control-lg" name="token_gen_target" id="token_gen_target" value="1000" min="1" max="<?= TOKEN_GEN_MAX_TOKENS ?>" step="1" required style="border: 2px solid #495057;">
+                        <input type="number" data-number-format="integer" class="form-control form-control-lg" name="token_gen_target" id="token_gen_target" value="1000" min="1" max="<?= TOKEN_GEN_MAX_TOKENS ?>" step="1" required style="border: 2px solid #495057;">
                     </div>
                     <div class="col-12 col-md-5">
                         <label for="token_gen_model" class="form-label"><strong>Model</strong></label>

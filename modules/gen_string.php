@@ -10,11 +10,11 @@
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <label for="stringgenLength" class="form-label"><strong>String Length</strong></label>
-                        <input type="number" name="digits" class="form-control form-control-lg" id="stringgenLength" value="10" min="1" style="font-family: monospace; font-size: 1.5rem;">
+                        <input type="number" data-number-format="integer" name="digits" class="form-control form-control-lg" id="stringgenLength" value="10" min="1" style="font-family: monospace; font-size: 1.5rem;">
                     </div>
                     <div class="col-md-6">
                         <label for="strings" class="form-label"><strong>Number of Strings</strong></label>
-                        <input type="number" name="strings" class="form-control form-control-lg" id="strings" value="1" min="1" style="font-family: monospace; font-size: 1.5rem;">
+                        <input type="number" data-number-format="integer" name="strings" class="form-control form-control-lg" id="strings" value="1" min="1" style="font-family: monospace; font-size: 1.5rem;">
                     </div>
                 </div>
 

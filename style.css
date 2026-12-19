@@ -450,6 +450,12 @@ th.tablehead,
   max-height: 320px;
 }
 
+/* One number per line, right-aligned (join_numgen_results_html()) */
+.rand-num-col {
+  display: inline-grid;
+  justify-items: end;
+}
+
 .copyable-actions {
   display: flex;
   flex-direction: column;

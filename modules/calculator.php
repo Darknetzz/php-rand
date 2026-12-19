@@ -65,7 +65,7 @@
     const OP_MAP = { '÷': '/', '×': '*', '−': '-', '+': '+' };
 
     function updateDisplay() {
-        displayEl.textContent = formatDisplay(display);
+        displayEl.innerHTML = window.randNumber.html(formatDisplay(display));
         expressionEl.textContent = expression || '';
         if (inputEl) inputEl.value = expression || display;
     }

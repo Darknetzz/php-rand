@@ -8,7 +8,8 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
-_Add entries here during development; rotate into a dated release section when tagging._
+- **Number formatting** – Large numbers are grouped in results (Number Generator, Unit Converter, Currency, Token Calculator, Calculator, dice totals) and while typing in fields that take large or decimal numbers. The style follows the browser and can be changed under **Number format** in the sidebar settings: `1,234.56`, `1 234,56`, `1.234,56` or off. **Copy** and form submits still use the raw number. Several numbers separated only by commas, spaces or dots stay ungrouped, since `1,234, 5,678` is ambiguous. Fields opt in with `data-number-format="integer|decimal"` and use autoNumeric; if it can't be loaded they stay normal number fields. See `js/rand_number.js` and `num_html()` in `includes/functions.php`.
+- **Fix: Currency Converter** – Every conversion failed with "Invalid request: missing action", because the form didn't send its action (`modules/currency.php`).
 
 ---
 

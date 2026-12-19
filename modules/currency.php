@@ -4,10 +4,11 @@
         <h1 class="card-header">Currency Converter</h1>
         <div class="card-body">
             <form class="form" action="gen.php" method="POST" id="currencyForm" data-action="currency">
+                <input type="hidden" name="action" value="currency">
                 <div class="row">
                     <div class="col-md-6">
                         <label for="currency_amount">Amount:</label>
-                        <input type="number" id="currency_amount" name="currency_amount" class="form-control mb-2" value="1" step="0.01" min="0" required>
+                        <input type="number" data-number-format="decimal" id="currency_amount" name="currency_amount" class="form-control mb-2" value="1" step="0.01" min="0" required>
                     </div>
                     <div class="col-md-6">
                         <label for="currency_from">From:</label>
@@ -66,7 +67,7 @@
                     </div>
                     <div class="col-md-6">
                         <label for="currency_rate" style="opacity: 0.6;">Exchange Rate (advanced):</label>
-                        <input type="number" id="currency_rate" name="currency_rate" class="form-control mb-2" placeholder="Optional: override with custom rate" step="0.0001" style="opacity: 0.7;">
+                        <input type="number" data-number-format="decimal" id="currency_rate" name="currency_rate" class="form-control mb-2" placeholder="Optional: override with custom rate" step="0.0001" style="opacity: 0.7;">
                     </div>
                 </div>
 
@@ -108,6 +109,7 @@
             })
             .then(function(response) {
                 responseDiv.html(response.data);
+                window.randNumber.refresh(responseDiv);
             })
             .catch(function(error) {
                 console.error(error);

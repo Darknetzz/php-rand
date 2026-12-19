@@ -172,6 +172,9 @@ include_once("modules/dashboard.php");
 </body>
 
 <script defer src="js/rand_sound.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/autonumeric@4.10.10/dist/autoNumeric.min.js"
+    integrity="sha384-l6rNDG7vksGfvuvINwBtO+5RC7Eo6VDHNGysvO5bP4/KmEIkGr3WlSIc880RWSu9" crossorigin="anonymous"></script>
+<script defer src="js/rand_number.js"></script>
 <script defer src="js/rand.js"></script>
 
 <script>
@@ -248,7 +251,7 @@ function copyToClipboard(elementId, btnEl) {
     // Form fields hold their live value in .value; copy it verbatim
     const text = (element.tagName === "TEXTAREA" || element.tagName === "INPUT")
         ? element.value
-        : (element.textContent || "").trim();
+        : window.randNumber.rawText(element).trim();
     const btn = btnEl || (document.activeElement?.closest && document.activeElement.closest('button')) || null;
 
     const setFeedback = (ok) => setCopyButtonFeedback(btn, ok);

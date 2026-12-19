@@ -61,7 +61,7 @@
                         <div class="row g-3 mb-3">
                             <div class="col-12 col-md-4">
                                 <label class="form-label"><strong>Value</strong></label>
-                                <input type="number" name="units_value" class="form-control form-control-lg" step="any" placeholder="Enter number" required style="font-family: monospace;">
+                                <input type="number" data-number-format="decimal" name="units_value" class="form-control form-control-lg" step="any" placeholder="Enter number" required style="font-family: monospace;">
                             </div>
                             <div class="col-12 col-md-4">
                                 <label class="form-label"><strong>From unit</strong></label>
@@ -168,14 +168,14 @@
         var id = 'uc_' + (id || Date.now() + '_' + Math.random().toString(36).slice(2));
         var v = typeof val === 'number' ? (Number.isInteger(val) ? val : Number(val.toPrecision(10))) : val;
         return '<div class="copyable-content" style="padding:8px;gap:6px;min-width:0;">' +
-            '<div class="copyable-body" id="' + id + '" style="max-height:none;overflow:visible;">' + v + '</div>' +
+            '<div class="copyable-body" id="' + id + '" style="max-height:none;overflow:visible;">' + window.randNumber.html(v) + '</div>' +
             '<div class="copyable-actions"><button type="button" class="btn btn-sm <?= btnClass('light') ?>" onclick="copyToClipboard(\'' + id + '\', this)"><i class="icon-copy"></i> Copy</button></div></div>';
     }
 
     function copyableRowWithUnit(val, unitLabel, id) {
         var id = 'uc_' + (id || Date.now() + '_' + Math.random().toString(36).slice(2));
         var v = typeof val === 'number' ? (Number.isInteger(val) ? val : Number(val.toPrecision(10))) : val;
-        var displayText = v + ' <span style="color: #a0aec0; font-weight: 600;">' + unitLabel + '</span>';
+        var displayText = window.randNumber.html(v) + ' <span style="color: #a0aec0; font-weight: 600;">' + unitLabel + '</span>';
         return '<div class="copyable-content" style="padding:8px;gap:6px;min-width:0;">' +
             '<div class="copyable-body" id="' + id + '" style="max-height:none;overflow:visible;">' + displayText + '</div>' +
             '<div class="copyable-actions"><button type="button" class="btn btn-sm <?= btnClass('light') ?>" onclick="copyToClipboard(\'' + id + '\', this)"><i class="icon-copy"></i> Copy</button></div></div>';
@@ -205,7 +205,7 @@
                 [formatUnitLabel('F', TEMPERATURE_UNITS.F), C * 1.8 + 32],
                 [formatUnitLabel('K', TEMPERATURE_UNITS.K), C + 273.15]
             ];
-            return renderTable(value + ' ' + fromKey, rows.map(function(r) { return [r[0], typeof r[1] === 'number' ? (r[1].toFixed(6)) : r[1]]; }));
+            return renderTable(window.randNumber.html(value) + ' ' + fromKey, rows.map(function(r) { return [r[0], typeof r[1] === 'number' ? (r[1].toFixed(6)) : r[1]]; }));
         }
 
         var data = UNITS[category];
@@ -217,7 +217,7 @@
             var v = baseValue / data.units[k][1];
             rows.push([formatUnitLabel(k, data.units[k]), v]);
         }
-        return renderTable(value + ' ' + formatUnitLabel(fromKey, data.units[fromKey]), rows);
+        return renderTable(window.randNumber.html(value) + ' ' + formatUnitLabel(fromKey, data.units[fromKey]), rows);
     }
 
     // Populate "from unit" when tab is shown
@@ -255,7 +255,7 @@
             e.stopPropagation();
             e.stopImmediatePropagation();
             var cat = form.getAttribute('data-category');
-            var val = form.querySelector('[name="units_value"]').value;
+            var val = $(form).find('[name="units_value"]').val();
             var from = form.querySelector('[name="units_from"]').value;
             var responseDiv = form.querySelector('.units-response');
             if (!responseDiv) return;
