@@ -157,6 +157,8 @@ in_ci() {
 }
 
 BUILD_VERSION=""
+# Commit shown in the About modal; empty when it cannot be determined.
+BUILD_COMMIT="${CI_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}"
 TAGS=()
 
 if [[ "$MODE" == "dev" ]]; then
@@ -217,6 +219,7 @@ fi
 echo "=== Docker publish ($MODE) ==="
 echo "Image:            $IMAGE"
 echo "Build version:    $BUILD_VERSION (PHP_RAND_VERSION)"
+echo "Commit:           ${BUILD_COMMIT:-unknown} (PHP_RAND_COMMIT)"
 echo "Tags:             ${TAGS[*]}"
 if [[ -n "${GHCR_IMAGE:-}" ]]; then
   echo "GHCR image:       $GHCR_IMAGE"
@@ -233,13 +236,13 @@ done
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo
   if docker buildx version &>/dev/null; then
-    echo "[dry-run] docker buildx build --pull --build-arg PHP_RAND_VERSION=$BUILD_VERSION \\"
+    echo "[dry-run] docker buildx build --pull --build-arg PHP_RAND_VERSION=$BUILD_VERSION --build-arg PHP_RAND_COMMIT=$BUILD_COMMIT \\"
     for ref in "${dest_refs[@]}"; do
       echo "[dry-run]   -t $ref \\"
     done
     echo "[dry-run]   --push -f Dockerfile ."
   else
-    echo "[dry-run] docker build --pull --build-arg PHP_RAND_VERSION=$BUILD_VERSION -t $IMAGE:$PRIMARY_TAG -f Dockerfile ."
+    echo "[dry-run] docker build --pull --build-arg PHP_RAND_VERSION=$BUILD_VERSION --build-arg PHP_RAND_COMMIT=$BUILD_COMMIT -t $IMAGE:$PRIMARY_TAG -f Dockerfile ."
     for ref in "${dest_refs[@]}"; do
       [[ "$ref" == "$IMAGE:$PRIMARY_TAG" ]] && continue
       echo "[dry-run] docker tag $IMAGE:$PRIMARY_TAG $ref"
@@ -310,6 +313,7 @@ if [[ "$use_buildx" -eq 1 ]]; then
     buildx build
     --pull
     --build-arg "PHP_RAND_VERSION=$BUILD_VERSION"
+    --build-arg "PHP_RAND_COMMIT=$BUILD_COMMIT"
     --provenance=false
     --sbom=false
   )
@@ -320,7 +324,7 @@ if [[ "$use_buildx" -eq 1 ]]; then
   docker "${build_args[@]}"
 else
   echo "=== Building $IMAGE:$PRIMARY_TAG (PHP_RAND_VERSION=$BUILD_VERSION) ==="
-  docker build --pull --build-arg PHP_RAND_VERSION="$BUILD_VERSION" -t "$IMAGE:$PRIMARY_TAG" -f Dockerfile .
+  docker build --pull --build-arg PHP_RAND_VERSION="$BUILD_VERSION" --build-arg PHP_RAND_COMMIT="$BUILD_COMMIT" -t "$IMAGE:$PRIMARY_TAG" -f Dockerfile .
   for ref in "${dest_refs[@]}"; do
     if [[ "$ref" != "$IMAGE:$PRIMARY_TAG" ]]; then
       docker tag "$IMAGE:$PRIMARY_TAG" "$ref"

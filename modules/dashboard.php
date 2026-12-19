@@ -48,9 +48,10 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
             </div>
         </div>
         <div class="dash-hero-actions">
-            <a href="https://github.com/Darknetzz/phprand" target="_blank" rel="noopener noreferrer" class="btn btn-sm <?= btnClass('secondary') ?>">
-                <?= icon("git-fork") ?> GitHub
-            </a>
+            <button type="button" class="pill-btn" data-bs-toggle="modal" data-bs-target="#aboutModal">
+                <?= icon("info", 1, null, 0) ?> About
+            </button>
+            <?= github_button() ?>
         </div>
     </header>
 
@@ -103,7 +104,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     <p class="dash-disclaimer">
         <?= icon("triangle-alert", 1, null, 0) ?>
         A personal project made for fun and learning. It may contain bugs and isn't meant as a professional tool.
-        Contributions welcome on <a href="https://github.com/Darknetzz/phprand" target="_blank" rel="noopener noreferrer">GitHub</a>.
+        Contributions welcome on <a href="<?= REPO_URL ?>" target="_blank" rel="noopener noreferrer">GitHub</a>.
     </p>
 
 </div>

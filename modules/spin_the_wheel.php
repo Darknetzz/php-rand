@@ -338,6 +338,14 @@ let isSpinning = false;
 let spinRotated = 0;
 let spinTargetRotation = 0;
 let spinFinalAng = 0;
+let spinTickIndex = -1;
+
+// Silent when the user has gone to another tool while the wheel still turns.
+function playWheelSound(name) {
+    if (spinEl.offsetParent !== null) {
+        playSound(name);
+    }
+}
 
 function drawSector(sector, i) {
     const sectorStart = useWeights || splitIntoSlices ? sectorStarts[i] : arc * i;
@@ -402,6 +410,7 @@ function finishSpin() {
     const winner = spinthewheel_items[itemIndex];
     $("#spinwheelresponse").html(`<div class="alert alert-success mb-0">✓ Winner: <strong>${winner.label}</strong></div>`);
     spinEl.textContent = "SPIN";
+    playWheelSound("wheel-win");
 }
 
 function frame() {
@@ -422,6 +431,11 @@ function frame() {
             ang += step;
             ang %= TAU;
         }
+        const tickIndex = getIndex();
+        if (isSpinning && tickIndex !== spinTickIndex && !prefersReducedMotion()) {
+            playWheelSound("wheel-tick");
+        }
+        spinTickIndex = tickIndex;
     }
     
     ctx.clearRect(0, 0, dia, dia);
@@ -453,6 +467,8 @@ function init() {
                 spinTargetRotation = 0;
                 spinRotated = 0;
             }
+            window.randSound?.unlock();
+            spinTickIndex = getIndex();
             angVel = rand(0.25, 0.45);
             isSpinning = true;
         }

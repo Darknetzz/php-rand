@@ -69,7 +69,7 @@ docker-release:
   script:
     - bash ./docker-pushimage.sh --release "$CI_COMMIT_TAG"
 
-# GitLab Release for version tags (tags reach gitlab01 via scripts/release.sh).
+# GitLab Release for version tags (pushed to origin by scripts/release.sh).
 # Uses CI_JOB_TOKEN; no extra variables needed. needs: [] so a Docker failure
 # does not block the release.
 gitlab-release:

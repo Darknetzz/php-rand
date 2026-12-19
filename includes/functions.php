@@ -27,6 +27,27 @@ function icon($icon = "circle-question-mark", $rem = 1, $color = null, $margin =
 }
 
 /**
+ * Brand logo from images/brands/, coloured by .brand-icon--{$brand} in style.css.
+ *
+ * @param string|null $brand Icon name, e.g. "claude"; null or "" = no icon
+ */
+function brand_icon(?string $brand): string {
+  if ($brand === null || $brand === '') {
+    return '';
+  }
+  return '<span class="brand-icon brand-icon--' . htmlspecialchars($brand, ENT_QUOTES, 'UTF-8') . '" aria-hidden="true"></span>';
+}
+
+/**
+ * Pill link to the GitHub repository (dashboard header, About modal).
+ */
+function github_button(): string {
+  return '<a href="' . REPO_URL . '" target="_blank" rel="noopener noreferrer" class="pill-btn">'
+    . '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>'
+    . 'GitHub</a>';
+}
+
+/**
  * Bootstrap button color class honoring the global BTN_OUTLINE setting.
  *
  * @param string $color Bootstrap color name, e.g. "primary", "light", "danger"
@@ -1393,8 +1414,9 @@ function numGen(int $from, int $to, ?string $seed = null, string $type = 'any') 
       }
     }
   } elseif ($type === 'odd') {
-    $start = $from % 2 === 1 ? $from : $from + 1;
-    $end   = $to % 2 === 1 ? $to : $to - 1;
+    // % 2 is -1 for negative odd numbers, so test "not even" rather than "=== 1".
+    $start = $from % 2 !== 0 ? $from : $from + 1;
+    $end   = $to % 2 !== 0 ? $to : $to - 1;
     if ($start > $end) {
       return alert("No odd numbers in the range $from–$to.", "warning");
     }
@@ -1747,28 +1769,46 @@ function hex2ip ($hex) {
  *                                // ]
  */
 function cidr2range($cidr) {
-  if (strpos($cidr, '/') === false) {
+  if (!is_string($cidr) || substr_count($cidr, '/') !== 1) {
     return false;
   }
+  [$ip, $prefixRaw] = explode('/', trim($cidr), 2);
+  if (!ctype_digit($prefixRaw)) {
+    return false;
+  }
+  $prefix = (int) $prefixRaw;
   $range = [];
-  $cidr = explode('/', $cidr);
-  $prefix = isset($cidr[1]) ? (int)$cidr[1] : 0;
 
-  if (filter_var($cidr[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-    $range["start"] = long2ip((ip2long($cidr[0])) & ((-1 << (32 - $prefix)) & 0xFFFFFFFF));
-    $range["end"] = long2ip((ip2long($cidr[0])) | ((1 << (32 - $prefix)) - 1));
-  } elseif (filter_var($cidr[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-    $ip = inet_pton($cidr[0]);
-    $binMask = str_repeat("1", $prefix) . str_repeat("0", 128 - $prefix);
-    $mask = inet_ntop(pack('H*', base_convert($binMask, 2, 16)));
-    $range["start"] = inet_ntop($ip & inet_pton($mask));
-    $range["end"] = inet_ntop($ip | ~inet_pton($mask));
+  if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+    if ($prefix > 32) {
+      return false;
+    }
+    $host = $prefix === 0 ? 0xFFFFFFFF : ((1 << (32 - $prefix)) - 1);
+    $network = ip2long($ip) & (~$host & 0xFFFFFFFF);
+    $range["start"] = long2ip($network);
+    $range["end"] = long2ip($network | $host);
+    $range["total"] = $host + 1;
+  } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+    if ($prefix > 128) {
+      return false;
+    }
+    $mask = '';
+    for ($i = 0; $i < 16; $i++) {
+      $bits = max(0, min(8, $prefix - $i * 8));
+      $mask .= chr((0xFF << (8 - $bits)) & 0xFF);
+    }
+    $bin = inet_pton($ip);
+    $range["start"] = inet_ntop($bin & $mask);
+    $range["end"] = inet_ntop($bin | ~$mask);
+    // 2^(128 - prefix) does not fit in an int: string via GMP when available.
+    $range["total"] = function_exists('gmp_pow')
+      ? gmp_strval(gmp_pow(2, 128 - $prefix))
+      : (128 - $prefix < 63 ? (string) (1 << (128 - $prefix)) : '2^' . (128 - $prefix));
   } else {
     return false;
   }
 
-  $range["cidr"]  = $cidr[0] . "/" . $prefix;
-  $range["total"] = ip2long($range["end"]) - ip2long($range["start"]) + 1;
+  $range["cidr"] = $range["start"] . "/" . $prefix;
 
   return $range;
 }
@@ -1858,36 +1898,39 @@ function subnetmask($ip, $subnet) {
   if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false || filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
     return false;
   }
-  $ip         = ip2long($ip);
-  $subnet     = ip2long($subnet);
-  $network    = $ip & $subnet;
-  $broadcast  = $ip | ~$subnet;
-  $start      = $network + 1;
-  $end        = $broadcast - 1;
-  $start_ip   = long2ip($start);
-  $end_ip     = long2ip($end);
-  $total      = $broadcast - $network;
+  $mask = ip2long($subnet);
+  $maskBits = str_pad(decbin($mask), 32, '0', STR_PAD_LEFT);
+  if (!preg_match('/^1*0*$/', $maskBits)) {
+    return false; // not a contiguous netmask
+  }
+  $prefix    = substr_count($maskBits, '1');
+  $host      = ~$mask & 0xFFFFFFFF;
+  $network   = ip2long($ip) & $mask;
+  $broadcast = $network | $host;
+  $total     = $host + 1;
 
-  if ($subnet == 0 || $subnet == 4294967295) {
-    $end    = $start;
-    $end_ip = $start_ip;
-    $total  = 1; // Adjust total for special cases
+  if ($prefix >= 31) {
+    // /32 is a single host and /31 a point-to-point link (RFC 3021): every address is usable.
+    $start = $network;
+    $end   = $broadcast;
+  } else {
+    $start = $network + 1;
+    $end   = $broadcast - 1;
   }
 
-  $range      = [
+  return [
     "start_long" => $start,
     "end_long"   => $end,
     "network"    => long2ip($network),
     "broadcast"  => long2ip($broadcast),
-    "start"      => $start_ip,
-    "end"        => $end_ip,
+    "start"      => long2ip($start),
+    "end"        => long2ip($end),
     "total"      => $total,
-    "total_ips"  => ($end - $start) + 1,
-    "subnet"     => long2ip($subnet),
-    "cidr"       => long2ip($network) . "/" . (32 - (int)log(~$subnet & 0xFFFFFFFF, 2)),
-    "usable_ips" => cidr2range(long2ip($network) . "/" . (32 - (int)log(~$subnet & 0xFFFFFFFF, 2)), true)["total"]
+    "total_ips"  => $end - $start + 1,
+    "subnet"     => long2ip($mask),
+    "cidr"       => long2ip($network) . "/" . $prefix,
+    "usable_ips" => $end - $start + 1,
   ];
-  return $range;
 }
 
 # ─────────────────────────────────────────────────────────────────────────── //
@@ -2447,7 +2490,7 @@ function joinNumGenResults(array $results, string $separator): string {
  * @param string|null $extraActionsHtml Optional HTML (e.g. download link) appended after Copy, before Use as input.
  * @return string HTML for the copyable output.
  */
-function copyableOutput($content, $label = "", $useAsInput = null, ?string $extraActionsHtml = null) {
+function copyableOutput($content, $label = "", $useAsInput = null, ?string $extraActionsHtml = null, ?string $bodyHtml = null) {
   $uniqueId = "copy_" . uniqid();
   $html = "";
   
@@ -2457,7 +2500,7 @@ function copyableOutput($content, $label = "", $useAsInput = null, ?string $extr
   
   $html .= "<div class='copyable-content'>";
   $html .= "  <div class='copyable-body' id='$uniqueId'>";
-  $html .= htmlspecialchars($content ?? '');
+  $html .= $bodyHtml ?? htmlspecialchars($content ?? '');
   $html .= "  </div>";
   $html .= "  <div class='copyable-actions'>";
   $html .= "  <button type='button' class='btn btn-sm " . btnClass('light') . "' onclick=\"copyToClipboard('$uniqueId', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;'>";
@@ -2741,4 +2784,27 @@ function copyable_table_html(string $caption, array $rows): string {
       . copyableOutput((string) $value, '') . '</td></tr>';
   }
   return $html . '</tbody></table></div>';
+}
+
+/**
+ * CSS colour for a number on a log scale: green at or below $low, through yellow and
+ * orange, to red at or above $high.
+ */
+function size_scale_color(int|float $value, int|float $low, int|float $high): string {
+  $t = $value <= $low ? 0.0 : ($value >= $high ? 1.0 : log($value / $low) / log($high / $low));
+  return 'hsl(' . round(140 * (1 - $t)) . ' 80% 52%)';
+}
+
+/**
+ * Help text for all tools (includes/data/module_help.php), keyed by module name.
+ * @return array<string, string>
+ */
+function module_help_all(): array {
+  static $help = null;
+  return $help ??= require __DIR__ . '/data/module_help.php';
+}
+
+/** Help HTML for one tool, or null when it has none. */
+function module_help_html(string $module): ?string {
+  return module_help_all()[$module] ?? null;
 }

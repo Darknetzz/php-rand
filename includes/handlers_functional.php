@@ -35,6 +35,8 @@ function getHandlerRegistry(): array {
         'minify' => 'handle_minify',
         'metaphone' => 'handle_metaphone',
         'levenshtein' => 'handle_levenshtein',
+        'token_calc' => 'handle_token_calc',
+        'token_generate' => 'handle_token_generate',
         'diff' => 'handle_diff',
         'serialization' => 'handle_serialization',
         'spinwheel' => 'handle_spinwheel',
@@ -346,7 +348,7 @@ function handle_stringgen(array $req): string {
     }
 
     $output = "<hr>";
-    $output .= rng_source_notice($cryptoSafe ? null : 'array_rand()');
+    $output .= rng_source_notice($cryptoSafe ? null : 'mt_rand()');
     foreach ($results as $string) {
         $output .= output_copyable($string);
     }
@@ -601,6 +603,25 @@ function handle_base(array $req): string {
  *                   'split' (optional), 'delimiter', 'chunklength'
  * @return string Formatted HTML with conversion result or error message
  */
+/**
+ * "01001000 01101001" -> "4869". Space-separated groups are bytes (each padded to 8 bits);
+ * one unbroken run is left-padded to a whole number of bytes.
+ */
+function binhex_bits_to_hex(string $bits): string {
+    $groups = preg_split('/\s+/', trim($bits), -1, PREG_SPLIT_NO_EMPTY);
+    if (count($groups) === 1) {
+        $run = $groups[0];
+        $groups = str_split(str_pad($run, (int) ceil(strlen($run) / 8) * 8, '0', STR_PAD_LEFT), 8);
+    }
+    $hex = '';
+    foreach ($groups as $group) {
+        foreach (str_split(str_pad($group, (int) ceil(strlen($group) / 8) * 8, '0', STR_PAD_LEFT), 8) as $byte) {
+            $hex .= str_pad(dechex(bindec($byte)), 2, '0', STR_PAD_LEFT);
+        }
+    }
+    return $hex;
+}
+
 function handle_hex(array $req): string {
     // Validate tool selection
     $allowedTools = ['bin2hex', 'hex2bin', 'ip2hex', 'hex2ip'];
@@ -633,24 +654,32 @@ function handle_hex(array $req): string {
     $output = '';
     
     if ($tool == 'bin2hex') {
-        $output = bin2hex($input);
+        // Bits ("01001000 01101001") become hex per byte; any other input is hex-encoded as text bytes.
+        $output = preg_match('/^[01\s]+$/', $input) ? binhex_bits_to_hex($input) : bin2hex($input);
         if ($split) {
             $output = chunk_split($output, $chunkLength, $delimiter);
             $output = rtrim($output, $delimiter);
         }
     } 
     elseif ($tool == 'hex2bin') {
-        $input = preg_replace('/[^a-zA-Z0-9]/', '', $input);
+        $input = preg_replace('/^0x|[^a-zA-Z0-9]/', '', $input);
         if (!ctype_xdigit($input) || (strlen($input) % 2) != 0) {
             return formatOutput("Input must only include hexadecimal and have an even length.", type: "danger");
         }
-        $output = hex2bin($input);
+        $bytes = hex2bin($input);
+        $bits = array_map(fn($byte) => str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT), str_split($bytes));
+        $output = implode($split ? $delimiter : ' ', $bits);
+        if (mb_check_encoding($bytes, 'UTF-8') && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $bytes)) {
+            $output .= "\n\nAs text: " . $bytes;
+        }
     }
     elseif ($tool == 'ip2hex') {
         $input = str_replace(" ", "", $input);
         if (strpos($input, ",") !== false) {
             $ips = explode(",", $input);
-            $output = implode("<br>", array_map(fn($ip) => ip2hex($ip, $split, $delimiter), $ips));
+            // Several IPs: one per line with "Add line breaks", otherwise comma-separated.
+            $separator = req_bool($req, 'linebreak') ? "\n" : ", ";
+            $output = implode($separator, array_map(fn($ip) => ip2hex($ip, $split, $delimiter), array_filter($ips, fn($ip) => $ip !== '')));
         } else {
             $output = ip2hex($input, $split, $delimiter);
         }
@@ -996,51 +1025,61 @@ function handle_openssl(array $req): string {
         $cipher = 'aes-256-cbc';
     }
 
-    $validCiphers = openssl_get_cipher_methods();
-    if (!in_array($cipher, $validCiphers)) {
+    if (!in_array($cipher, openssl_tool_ciphers(), true)) {
         return formatOutput("Cipher `" . htmlspecialchars($cipher ?? 'null') . "` is not supported.", type: "danger");
     }
 
     $warnings = '';
 
-    // Generate IV if not provided (store as hex for display)
-    $ivHex = $iv;
-    if (empty($iv)) {
-        $ivlen = openssl_cipher_iv_length($cipher);
-        if ($ivlen === false || $ivlen <= 0) {
-            return formatOutput("Failed to determine IV length for cipher `" . htmlspecialchars($cipher) . "`.", type: "danger");
+    // IV: hex. Ciphers without an IV (ECB, SIV) take none; otherwise a random one is made when empty.
+    $ivlen = openssl_cipher_iv_length($cipher);
+    if ($ivlen === false) {
+        return formatOutput("Failed to determine IV length for cipher `" . htmlspecialchars($cipher) . "`.", type: "danger");
+    }
+    $ivHex = trim((string) $iv);
+    if ($ivlen === 0) {
+        if ($ivHex !== '') {
+            $warnings .= formatOutput("Cipher `" . htmlspecialchars($cipher) . "` uses no IV, so the IV you entered is ignored.", type: "warning");
         }
-        $ivHex = bin2hex(openssl_random_pseudo_bytes($ivlen));
+        $ivHex = '';
+    } elseif ($ivHex === '') {
+        if ($tool === 'decrypt') {
+            return formatOutput("Enter the IV that was used to encrypt the data.", type: "danger");
+        }
+        $ivHex = bin2hex(random_bytes($ivlen));
         $warnings .= formatOutput("No IV specified, using random IV: $ivHex", type: "warning");
-    } else {
-        // Validate that provided IV is a valid hex string
-        if (!ctype_xdigit($ivHex)) {
-            return formatOutput("Invalid IV format. IV must be a valid hexadecimal string (0-9, a-f, A-F).", type: "danger");
-        }
-        // Validate IV length matches cipher requirement
-        $ivlen = openssl_cipher_iv_length($cipher);
-        if ($ivlen !== false && strlen($ivHex) !== ($ivlen * 2)) {
-            return formatOutput("Invalid IV length. For cipher '$cipher', IV must be exactly " . ($ivlen * 2) . " hexadecimal characters (" . $ivlen . " bytes).", type: "danger");
-        }
+    } elseif (!ctype_xdigit($ivHex)) {
+        return formatOutput("Invalid IV format. IV must be a valid hexadecimal string (0-9, a-f, A-F).", type: "danger");
+    } elseif (strlen($ivHex) !== $ivlen * 2) {
+        return formatOutput("Invalid IV length. For cipher '$cipher', IV must be exactly " . ($ivlen * 2) . " hexadecimal characters (" . $ivlen . " bytes).", type: "danger");
     }
+    $ivBinary = $ivHex === '' ? '' : hex2bin($ivHex);
 
-    // Convert hex IV to binary for openssl functions
-    $ivBinary = hex2bin($ivHex);
-    if ($ivBinary === false) {
-        return formatOutput("Invalid IV format. IV must be a valid hex string.", type: "danger");
-    }
-
-    if (empty($key)) {
-        $warnings .= formatOutput("No key specified, <b>this is unsafe</b>.", type: "warning");
+    // Key: used as raw bytes (OpenSSL pads or cuts it to the cipher's key length).
+    if ($key === '') {
+        if ($tool === 'decrypt') {
+            return formatOutput("Enter the key that was used to encrypt the data.", type: "danger");
+        }
+        $keyLength = openssl_cipher_key_length($cipher) ?: 32;
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        for ($i = 0; $i < $keyLength; $i++) {
+            $key .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        $warnings .= formatOutput("No key specified, using random key: <code>" . htmlspecialchars($key) . "</code>. Keep it: you need it to decrypt.", type: "warning");
     }
 
     $result = match($tool) {
-        'encrypt' => openssl_encrypt($string, $cipher, $key, iv: $ivBinary),
-        'decrypt' => openssl_decrypt($string, $cipher, $key, iv: $ivBinary),
+        'encrypt' => openssl_tool_encrypt($string, $cipher, $key, $ivBinary),
+        'decrypt' => openssl_tool_decrypt($string, $cipher, $key, $ivBinary),
         default => ''
     };
 
-    if (empty($result)) {
+    if ($result === false) {
+        return $warnings . formatOutput($tool === 'decrypt'
+            ? "Decryption failed: check the key, IV, cipher and input."
+            : "Encryption failed for cipher `" . htmlspecialchars($cipher) . "`.", type: "danger");
+    }
+    if ($result === '') {
         $result = "[empty]";
     }
 
@@ -1522,6 +1561,315 @@ function handle_levenshtein(array $req): string {
     $body = '<p class="lead mb-2"><strong>Distance:</strong> ' . (int) $dist . '</p>';
     $body .= '<p class="text-muted small mb-0">Costs used — insertion: ' . $ins . ', replacement: ' . $rep . ', deletion: ' . $del . '</p>';
     return formatOutput($body);
+}
+
+/**
+ * Green-to-red log scales for the Token Calculator's headline numbers, [low, high].
+ * Roughly in step: ~4 characters and ~0.75 words per token, ~100 tokens per paragraph.
+ */
+const TOKEN_CALC_SCALES = [
+    'tokens' => [100, 100_000],
+    'characters' => [400, 400_000],
+    'words' => [75, 75_000],
+    'paragraphs' => [1, 1_000],
+];
+
+/** Inline style that colours a headline number by its size (TOKEN_CALC_SCALES). */
+function token_calc_number_style(int $value, string $kind): string {
+    [$low, $high] = TOKEN_CALC_SCALES[$kind];
+    return ' style="--num-color: ' . size_scale_color($value, $low, $high) . '"';
+}
+
+/**
+ * Token calculator: token counts (llm_token_count), cost estimates and context-window usage per LLM.
+ * Model list and prices: includes/data/llm_models.php
+ */
+function handle_token_calc(array $req): string {
+    // Browsers submit textarea line breaks as CRLF; count the LF text a prompt would use.
+    $text = str_replace("\r\n", "\n", (string) req_get($req, 'token_text', ''));
+    $outTokens = max(0, req_int($req, 'token_output', 0));
+    $calls = max(1, req_int($req, 'token_calls', 1));
+    if ($text === '') {
+        return formatOutput('Enter some text to count.', type: 'warning');
+    }
+    if (!mb_check_encoding($text, 'UTF-8')) {
+        return formatOutput('Input must be valid UTF-8 text.', type: 'danger');
+    }
+    if (strlen($text) > TOKEN_CALC_MAX_BYTES) {
+        return formatOutput('Input must be at most ' . number_format(TOKEN_CALC_MAX_BYTES) . ' bytes.', type: 'warning');
+    }
+
+    $data = require __DIR__ . '/data/llm_models.php';
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $money = fn(float $v) => '$' . ($v > 0 && $v < 0.01 ? number_format($v, 6) : number_format($v, 4));
+
+    $counts = [];
+    $fallback = []; // encodings whose tokenizer could not be used
+    foreach (array_unique(['o200k_base', 'cl100k_base', ...array_column($data['models'], 'encoding')]) as $enc) {
+        $counts[$enc] = llm_token_count($text, $enc);
+        if ($counts[$enc] === null) {
+            $counts[$enc] = llm_token_estimate($text);
+            $fallback[$enc] = true;
+        }
+    }
+
+    $words = (int) preg_match_all('/\S+/u', $text);
+    $chars = mb_strlen($text, 'UTF-8');
+    $lines = substr_count(str_replace(["\r\n", "\r"], "\n", $text), "\n") + 1;
+    $headline = $counts['o200k_base'];
+    $claudeFactor = 1.0;
+    foreach ($data['models'] as $m) {
+        if ($m['provider'] === 'Anthropic') {
+            $claudeFactor = $m['factor'];
+            break;
+        }
+    }
+
+    // Stat tile: formatted value, raw value copied by the button.
+    $tile = function (string $label, int $value) use ($h): string {
+        $id = 'tc_' . uniqid();
+        return '<div class="token-calc-tile"><div class="token-calc-tile-label">' . $h($label) . '</div>'
+            . '<div class="token-calc-tile-value">' . number_format($value)
+            . '<span class="d-none" id="' . $id . '">' . $value . '</span>'
+            . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy ' . $h($label) . '" onclick="copyToClipboard(\'' . $id . '\', this)"><i class="icon-copy"></i></button>'
+            . '</div></div>';
+    };
+
+    $heroId = 'tc_' . uniqid();
+    $body = '<div class="token-calc-result">'
+        . '<div class="token-calc-hero">'
+        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number"' . token_calc_number_style($headline, 'tokens') . '>' . (isset($fallback['o200k_base']) ? '≈ ' : '') . number_format($headline) . '</span>'
+        . '<span class="d-none" id="' . $heroId . '">' . $headline . '</span>'
+        . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy token count" onclick="copyToClipboard(\'' . $heroId . '\', this)"><i class="icon-copy"></i></button></div>'
+        . '<div class="token-calc-hero-label">tokens <span class="text-muted">(o200k_base)</span></div>'
+        . '<div class="token-calc-hero-sub text-muted">≈ ' . number_format((int) round($headline * $claudeFactor)) . ' Claude (est.) · '
+        . number_format($chars) . ' chars · ' . number_format($words) . ' words</div>'
+        . '</div>';
+
+    $body .= '<details class="token-calc-details" open><summary>Details: counts, cost and context per model</summary>';
+    $body .= '<div class="token-calc-tiles">'
+        . $tile('Characters', $chars) . $tile('Bytes', strlen($text)) . $tile('Words', $words)
+        . $tile('Lines', $lines) . $tile('Tokens o200k', $counts['o200k_base']) . $tile('Tokens cl100k', $counts['cl100k_base'])
+        . '</div>';
+
+    // Group models by provider, keeping data order.
+    $groups = [];
+    foreach ($data['models'] as $m) {
+        $groups[$m['provider']][] = $m;
+    }
+
+    $filter = '<div class="token-calc-filter" role="group" aria-label="Filter models">'
+        . '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="">All</button>';
+    $menu = '';
+    foreach ($groups as $provider => $models) {
+        $brand = brand_icon($data['brands'][$provider] ?? null);
+        $filter .= '<button type="button" class="btn btn-sm btn-outline-secondary" data-tc-provider="' . $h($provider) . '">' . $brand . $h($provider) . '</button>';
+        $menu .= '<li><h6 class="dropdown-header">' . $brand . $h($provider) . '</h6></li>';
+        foreach ($models as $m) {
+            $menu .= '<li><label class="dropdown-item token-calc-model-check"><input type="checkbox" class="form-check-input me-2" value="' . $h($m['id']) . '" checked> ' . $h($m['label']) . '</label></li>';
+        }
+    }
+    $filter .= '<div class="dropdown">'
+        . '<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">Models</button>'
+        . '<ul class="dropdown-menu token-calc-model-menu">'
+        . '<li class="d-flex gap-2 px-3 pb-2"><button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-tc-select="all">Select all</button>'
+        . '<button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-tc-select="none">Select none</button></li>'
+        . $menu . '</ul></div></div>';
+
+    $rows = '';
+    foreach ($groups as $provider => $models) {
+        $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '" data-brand="' . $h($data['brands'][$provider] ?? '') . '"><th colspan="6">' . brand_icon($data['brands'][$provider] ?? null) . $h($provider) . '</th></tr>';
+        foreach ($models as $m) {
+            $tokens = (int) round($counts[$m['encoding']] * $m['factor']);
+            $exact = $m['exact'] && !isset($fallback[$m['encoding']]);
+            $inCost = $tokens * $calls * $m['in'] / 1_000_000;
+            $outCost = $outTokens * $calls * $m['out'] / 1_000_000;
+            $total = $inCost + $outCost;
+            $pct = ($tokens + $outTokens) / $m['context'] * 100;
+            $bar = $pct > 100 ? 'bg-danger' : ($pct > 80 ? 'bg-warning' : 'bg-success');
+            $rows .= '<tr class="token-calc-row" data-model="' . $h($m['id']) . '" data-provider="' . $h($provider) . '" data-total="' . $h(sprintf('%.10F', $total)) . '">'
+                . '<td title="' . $h($m['id']) . '"><strong>' . $h($m['label']) . '</strong> <span class="token-calc-cheapest badge text-bg-success d-none">cheapest</span>'
+                . '<div class="text-muted token-calc-price">$' . $h(number_format($m['in'], 2)) . ' / $' . $h(number_format($m['out'], 2)) . ' per MTok</div></td>'
+                . '<td class="text-end">' . ($exact ? '' : '≈ ') . number_format($tokens) . '</td>'
+                . '<td class="text-end">' . $money($inCost) . '</td>'
+                . '<td class="text-end">' . $money($outCost) . '</td>'
+                . '<td class="text-end"><strong>' . $money($total) . '</strong></td>'
+                . '<td class="token-calc-context" title="' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '% of ' . $h(number_format($m['context'])) . ' tokens">'
+                . '<div class="progress" role="progressbar" aria-label="Context used" aria-valuenow="' . (int) min(100, $pct) . '" aria-valuemin="0" aria-valuemax="100">'
+                . '<div class="progress-bar ' . $bar . '" style="width:' . number_format(min(100, $pct), 2, '.', '') . '%"></div></div>'
+                . '<small class="text-muted">' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '%</small></td>'
+                . '</tr>';
+        }
+    }
+    $rows .= '<tr class="token-calc-empty d-none"><td colspan="6" class="text-center text-muted">No models selected.</td></tr>';
+
+    $body .= '<div class="token-calc-table-head"><strong>Cost per model' . ($calls > 1 ? ' (× ' . number_format($calls) . ' calls)' : '') . '</strong>' . $filter . '</div>';
+    $body .= '<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 small token-calc-table">'
+        . '<thead><tr><th>Model</th><th class="text-end">Input tok</th><th class="text-end">Input</th><th class="text-end">Output (' . number_format($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
+        . '<tbody>' . $rows . '</tbody></table></div>';
+    $notes = LLM_TOKEN_SCOPE_NOTE . ' ≈ = estimate. Claude has no public offline tokenizer, and the GPT-6 encoding is not published, so those counts are derived from o200k_base. '
+        . 'Prices are standard-tier list prices as of ' . $data['as_of'] . ' and exclude caching, batch and long-context rates.';
+    if ($fallback !== []) {
+        $notes = 'Could not run the tokenizer for ' . implode(', ', array_keys($fallback)) . ' (missing, or the text has a very long stretch without breaks): those counts are rough estimates (~4 chars/token). ' . $notes;
+    }
+    $body .= '<p class="text-muted small mt-2 mb-0">' . $h($notes) . '</p>';
+    return $body . '</details></div>';
+}
+
+/**
+ * Lorem ipsum of exactly $target tokens in an encoding: whole sentences while they
+ * fit, then a last sentence filled word by word. Tokens only merge where a "." meets the
+ * next piece (".\n\n" is one token), so each piece is measured after a ".".
+ * Without a tokenizer it falls back to ~4 characters per token.
+ *
+ * @return array{text: string, tokens: int, exact: bool}
+ */
+function lorem_for_tokens(int $target, string $encoding, bool $classic): array {
+    $lead = $classic ? ['lorem', 'ipsum', 'dolor', 'sit', 'amet'] : [];
+    $count = fn(string $s): ?int => llm_token_count($s, $encoding);
+
+    if ($count('.') === null) {
+        $maxChars = $target * 4;
+        $text = '';
+        while (mb_strlen($text, 'UTF-8') < $maxChars) {
+            $text .= ($text === '' ? '' : ' ') . lorem_sentence(lead: $text === '' ? $lead : []);
+        }
+        $text = rtrim(mb_substr($text, 0, $maxChars, 'UTF-8'));
+        return ['text' => $text, 'tokens' => llm_token_estimate($text), 'exact' => false];
+    }
+
+    // Cost of a piece that follows a "." (every sentence ends with one).
+    $after = fn(string $piece): int => $count('.' . $piece) - 1;
+    $pieces = [];
+    $costs = [];
+    $total = 0;
+    $inPara = 0;
+    $paraLen = rng_int(4, 7);
+    while (true) {
+        $first = $pieces === [];
+        $newPara = !$first && $inPara >= $paraLen;
+        $piece = ($first ? '' : ($newPara ? "\n\n" : ' ')) . lorem_sentence(lead: $first ? $lead : []);
+        $cost = $first ? $count($piece) : $after($piece);
+        if ($total + $cost > $target) {
+            break;
+        }
+        $pieces[] = $piece;
+        $costs[] = $cost;
+        $total += $cost;
+        if ($newPara) {
+            $inPara = 1;
+            $paraLen = rng_int(4, 7);
+        } else {
+            $inPara++;
+        }
+    }
+
+    // A last sentence needs at least a word and its ".": give back one sentence when 1 token is left.
+    $left = $target - $total;
+    if ($left === 1 && $pieces !== []) {
+        array_pop($pieces);
+        $left += array_pop($costs);
+    }
+    if ($left > 0) {
+        $withPrefix = $pieces !== [];
+        $firstCost = fn(string $w): int => $withPrefix ? $after(' ' . $w) : $count($w);
+        $budget = $left === 1 ? 1 : $left - 1;
+        $queue = $pieces === [] ? $lead : [];
+        $out = [];
+        while ($budget > 0) {
+            $isFirst = $out === [];
+            $cost = fn(string $w): int => $isFirst ? $firstCost(ucfirst($w)) : $count(' ' . $w);
+            $next = array_shift($queue);
+            if ($next === null || $cost($next) > $budget) {
+                $queue = [];
+                $fit = array_filter(lorem_words(), fn($w) => $cost($w) <= $budget);
+                if ($fit === []) {
+                    break;
+                }
+                $next = rng_pick($fit);
+            }
+            $budget -= $cost($next);
+            $out[] = $isFirst ? ucfirst($next) : $next;
+        }
+        if ($out !== []) {
+            $pieces[] = ($withPrefix ? ' ' : '') . implode(' ', $out) . ($left === 1 ? '' : '.');
+        }
+    }
+
+    $text = implode('', $pieces);
+    $tokens = $text === '' ? 0 : (int) $count($text);
+    return ['text' => $text, 'tokens' => $tokens, 'exact' => $tokens === $target];
+}
+
+/**
+ * Token calculator, Generate mode: lorem ipsum of a given token count for one model.
+ * Estimated models (Claude, GPT-6) target round(N / factor) in their base encoding,
+ * so the Count mode shows the same ≈ N for that model.
+ */
+function handle_token_generate(array $req): string {
+    $targetRes = req_int_validated($req, 'token_gen_target', 1, TOKEN_GEN_MAX_TOKENS);
+    if (!$targetRes['valid']) {
+        return formatOutput('Token count: ' . $targetRes['error'], type: 'danger');
+    }
+    $target = $targetRes['value'];
+    $data = require __DIR__ . '/data/llm_models.php';
+    $modelId = (string) req_get($req, 'token_gen_model', '');
+    $model = $data['models'][0];
+    foreach ($data['models'] as $m) {
+        if ($m['id'] === $modelId) {
+            $model = $m;
+            break;
+        }
+    }
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+    rng_seed(null);
+    $baseTarget = max(1, (int) round($target / $model['factor']));
+    $res = lorem_for_tokens($baseTarget, $model['encoding'], req_bool($req, 'token_gen_classic'));
+    $modelTokens = (int) round($res['tokens'] * $model['factor']);
+    $fallback = llm_token_count('.', $model['encoding']) === null;
+    $estimated = $fallback || !$model['exact'] || !$res['exact'];
+
+    // The token count is what was asked for, so the headline is the size of the text.
+    $sub = ($estimated ? '≈ ' : '') . number_format($modelTokens) . ' tokens for ' . $h($model['label']);
+    if ($fallback) {
+        $sub .= ' · tokenizer unavailable, sized at ~4 characters per token';
+    } elseif ($model['exact']) {
+        $sub .= ($res['exact'] ? ' · exact (' : ' · closest match (') . $h($model['encoding']) . '), text only';
+    } else {
+        $sub .= ' · estimate: ' . number_format($res['tokens']) . ' in ' . $h($model['encoding']) . ' × ' . $h($model['factor']) . ', as Count shows it';
+    }
+    $stat = fn(int $value, string $kind, string $label): string => '<div class="token-gen-stat"><span class="token-calc-hero-number"' . token_calc_number_style($value, $kind) . '>' . number_format($value) . '</span>'
+        . '<div class="token-calc-hero-label">' . $label . '</div></div>';
+    $paragraphs = count(preg_split('/\n\s*\n/', trim($res['text'])) ?: []);
+
+    $bodyHtml = null;
+    $note = '';
+    if (!$fallback && $res['tokens'] > TOKEN_GEN_MAX_HIGHLIGHT) {
+        $note = 'Tokens are highlighted up to ' . number_format(TOKEN_GEN_MAX_HIGHLIGHT) . ' tokens; longer text is shown plain.';
+    } elseif (!$fallback && ($tokens = llm_token_strings($res['text'], $model['encoding'])) !== null) {
+        $bodyHtml = '';
+        foreach ($tokens as $i => $token) {
+            $bodyHtml .= '<i class="t' . $i % 4 . '">' . $h($token) . '</i>';
+        }
+        $note = $model['exact']
+            ? 'Each highlight is one token.'
+            : 'Each highlight is one ' . $h($model['encoding']) . ' token (' . number_format(count($tokens)) . ' in all). The tokenizer for ' . $h($model['label']) . ' is not published, so its own tokens will differ.';
+    }
+
+    return '<div class="token-calc-result">'
+        . '<div class="token-calc-hero">'
+        . '<div class="token-gen-stats">'
+        . $stat(mb_strlen($res['text'], 'UTF-8'), 'characters', 'characters')
+        . $stat((int) preg_match_all('/\S+/u', $res['text']), 'words', 'words')
+        . $stat($paragraphs, 'paragraphs', $paragraphs === 1 ? 'paragraph' : 'paragraphs')
+        . '</div>'
+        . '<div class="token-calc-hero-sub text-muted">' . $sub . '</div>'
+        . ($note === '' ? '' : '<div class="token-calc-hero-sub text-muted">' . $note . '</div>')
+        . '</div>'
+        . '<div class="token-gen-output">' . copyableOutput($res['text'], '', null,
+            '<button type="button" class="btn btn-sm btn-outline-secondary token-gen-count" title="Count this text in the Count tab">' . icon('calculator') . ' Count it</button>', $bodyHtml) . '</div>'
+        . '</div>';
 }
 
 /**
@@ -3303,6 +3651,8 @@ function handle_regex(array $req): string {
     if (req_bool($req, 'multiline')) {
         $flags .= 'm';
     }
+    // Global (g): list and replace every match; off = only the first one (JavaScript-style).
+    $global = req_bool($req, 'global');
     
     // Remove delimiters if present (e.g., /pattern/ or #pattern#)
     $pattern = trim($pattern);
@@ -3312,7 +3662,8 @@ function handle_regex(array $req): string {
         $pattern = $matches[2];
         // Merge flags if provided in pattern
         if (!empty($matches[3])) {
-            $existingFlags = str_replace('g', '', $matches[3]); // Remove 'g' as PHP doesn't use it
+            $global = $global || str_contains($matches[3], 'g');
+            $existingFlags = str_replace('g', '', $matches[3]); // PCRE has no g flag: handled by $global
             $flags = implode('', array_unique(str_split($flags . $existingFlags)));
         }
     }
@@ -3320,9 +3671,8 @@ function handle_regex(array $req): string {
     // Add flags to pattern (PHP style: add flags at the end)
     $delim = $delimiter ?: '/';
     // Escape delimiter in pattern if it matches
-    if (strpos($pattern, $delim) !== false && $delim !== '/') {
-        $pattern = str_replace($delim, '\\' . $delim, $pattern);
-    }
+    // Escape delimiter characters that are not escaped yet (e.g. a bare "a/b").
+    $pattern = preg_replace('/(?<!\\\\)' . preg_quote($delim, '/') . '/', '\\\\' . $delim, $pattern);
     $fullPattern = $delim . $pattern . $delim . $flags;
     
     $output = "<div style='font-family: monospace;'>";
@@ -3339,6 +3689,10 @@ function handle_regex(array $req): string {
             // Invalid regex
             $error = error_get_last();
             return formatOutput("Invalid regular expression pattern. Error: " . htmlspecialchars($error['message'] ?? 'Unknown error'), type: "danger");
+        }
+        if (!$global && $matchCount > 1) {
+            $allMatches = array_slice($allMatches, 0, 1);
+            $matchCount = 1;
         }
         
         // Display results
@@ -3395,7 +3749,7 @@ function handle_regex(array $req): string {
             // Show replacement if provided
             if (!empty($replacement)) {
                 try {
-                    $replaced = preg_replace($fullPattern, $replacement, $testString);
+                    $replaced = preg_replace($fullPattern, $replacement, $testString, $global ? -1 : 1);
                     if ($replaced !== null) {
                         $output .= "<div style='margin-bottom: 20px; padding: 15px; background: rgba(255, 193, 7, 0.1); border-radius: 0.5rem; border-left: 4px solid #ffc107;'>";
                         $output .= "<h5 style='margin-bottom: 10px;'>Replacement Result:</h5>";
@@ -5657,7 +6011,8 @@ function handle_csr_generate(array $req): string {
         return formatOutput("Unable to load generated private key for CSR creation.", type: "danger");
     }
 
-    $csr = openssl_csr_new($dn, $privateHandle, ['digest_alg' => 'sha256']);
+    // Ed25519 signs without a separate digest; OpenSSL rejects sha256 for it ("invalid digest").
+    $csr = openssl_csr_new($dn, $privateHandle, ['digest_alg' => $algorithm === 'ed25519' ? 'null' : 'sha256']);
     if ($csr === false) {
         return formatOutput("Unable to generate CSR with provided subject fields.", type: "danger");
     }

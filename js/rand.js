@@ -78,6 +78,9 @@ function showData(obj, data) {
         if (obj.find(".crypto-ssh-key-output-card").length) {
             initSshKeyOutputFormatUi(obj);
         }
+        obj.find(".token-calc-result").each(function() {
+            initTokenCalcResult($(this));
+        });
     } else {
         data = data.replace(/<(.|\n)*?>/g, '');
         obj.val(data.trim());
@@ -143,7 +146,7 @@ function loadStyleOnce(href) {
 /* ===================================================================== */
 /*                    Highlight.js (shared CDN helpers)                   */
 /* ===================================================================== */
-const HLJS_VERSION = "11.12.0";
+const HLJS_VERSION = "11.13.0";
 const HLJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/" + HLJS_VERSION;
 const HLJS_THEME_STORAGE_KEY = "randSyntaxHighlightTheme";
 const HLJS_ALL_LANGUAGE_IDS = [
@@ -267,7 +270,7 @@ function highlightCopyableBody(el, code, lang) {
 /* ===================================================================== */
 function ensureMarkdownAssets() {
     return $.when(
-        loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.3.0/lib/marked.umd.js"),
+        loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js"),
         ensureHighlightJsAssets("dark")
     );
 }
@@ -587,9 +590,13 @@ function submitToolForm($form, options = {}) {
     var loadingMessage = options.loadingMessage || "Generating...";
     var onSuccess = options.onSuccess || function(dataOut) { showData(responseObj, dataOut); };
     var onError = options.onError || function(xhr) {
+        // Status 0: the request never got an answer (server down, offline, blocked).
+        var text = xhr.status === 0
+            ? "Could not reach the server. Check your connection and try again."
+            : "Error " + xhr.status + (xhr.statusText ? ": " + xhr.statusText : "");
         var message = responseType === "html"
-            ? "<div class='alert alert-danger'>Error: " + xhr.statusText + "</div>"
-            : "Error: " + xhr.statusText;
+            ? $("<div class='alert alert-danger'>").text(text).prop("outerHTML")
+            : text;
         showData(responseObj, message);
     };
 
@@ -3058,6 +3065,8 @@ function navigate(to) {
         initSyntaxHighlightUi($(normalizedTo));
         initResultHistoryUi($(normalizedTo));
         refreshClientCryptoGeneratorUi($(normalizedTo));
+        addSoundButton($(normalizedTo), moduleName);
+        addModuleHelpButton($(normalizedTo), moduleName);
     };
 
     if ($(normalizedTo).length) {
@@ -3075,6 +3084,273 @@ function navigate(to) {
                 : "<div class='alert alert-danger'>Failed to load module: " + moduleName + ".</div>";
             $("#error").html("<br>" + message).show();
         });
+}
+
+/* ===================================================================== */
+/*                     Tool help (shared #moduleHelpModal)                */
+/* ===================================================================== */
+const moduleHelpCache = {};
+
+function moduleHelpTitles() {
+    const raw = $("#moduleHelpModal").attr("data-help-titles") || "{}";
+    try {
+        return JSON.parse(raw);
+    } catch (e) {
+        return {};
+    }
+}
+
+/** Add a ? button to the tool's header when includes/data/module_help.php has text for it. */
+function addModuleHelpButton($scope, moduleName) {
+    if (!$scope || !$scope.length || !moduleHelpTitles()[moduleName] || $scope.find(".module-help-btn").length) {
+        return;
+    }
+    const $header = $scope.find(".card-header, .calc-header, h1").first();
+    if (!$header.length) {
+        return;
+    }
+    const $btn = $("<button>", {
+        type: "button",
+        class: "btn btn-sm btn-outline-secondary module-help-btn",
+        title: "Help",
+        "aria-label": "Help for this tool",
+        "data-module": moduleName,
+        "data-bs-toggle": "modal",
+        "data-bs-target": "#moduleHelpModal",
+        html: "<i class='icon-circle-question-mark' style='font-size: 1.5rem;' aria-hidden='true'></i>"
+    });
+    $header.addClass("has-module-help").append($btn);
+}
+
+/* ===================================================================== */
+/*                  Sounds (js/rand_sound.js) and mute controls           */
+/* ===================================================================== */
+const SOUND_MODULES = ["spin_the_wheel", "magic_8ball", "dice_roller", "coin_flip", "card_draw", "list_shuffler"];
+const SOUND_ACTIONS = ["eightball", "dice_roll", "coin_flip", "card_draw", "list_shuffle"];
+const DICE_SOUND_MAX = 16;
+
+function prefersReducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function playSound(name, opts) {
+    if (window.randSound) {
+        window.randSound.play(name, opts);
+    }
+}
+
+/** Add a speaker (mute) button to the header of tools that make sounds. */
+function addSoundButton($scope, moduleName) {
+    if (!window.randSound || !SOUND_MODULES.includes(moduleName) || $scope.find(".module-sound-btn").length) {
+        return;
+    }
+    $scope.find(".card-header").first().addClass("has-module-help").append($("<button>", {
+        type: "button",
+        class: "btn btn-sm btn-outline-secondary module-sound-btn",
+        "aria-label": "Sounds",
+        html: "<i style='font-size: 1.5rem;' aria-hidden='true'></i>"
+    }));
+    syncSoundControls();
+}
+
+function syncSoundControls() {
+    const on = !!window.randSound && window.randSound.isEnabled();
+    $("#randPrefSound").prop("checked", on);
+    $(".module-sound-btn")
+        .attr({ "aria-pressed": String(on), title: on ? "Mute sounds" : "Turn sounds on" })
+        .find("i").attr("class", on ? "icon-volume-2" : "icon-volume-x");
+}
+
+/** Sounds for a finished 8-ball, card or shuffle request; silent for validation errors. */
+function playResultSound(action, $response) {
+    const still = prefersReducedMotion();
+    if (action === "eightball") {
+        const $ball = $response.find(".eightball");
+        if ($ball.length) {
+            if (!still) {
+                playSound("ball-shake");
+            }
+            const tone = ["positive", "negative"].find(function(t) { return $ball.hasClass("eightball-" + t); });
+            // The answer fades in 0.6 s after the shake starts (style.css).
+            playSound("ball-reveal", { delay: still ? 0 : 0.6, tone: tone || "neutral" });
+        }
+    } else if (action === "card_draw") {
+        // Matches the staggered card-deal animation: 0.06 s apart, at most 20 steps.
+        const cards = Math.min($response.find(".playing-card").length, still ? 1 : 21);
+        for (let i = 0; i < cards; i++) {
+            playSound("card", { delay: still ? 0 : 0.2 + i * 0.06 });
+        }
+    } else if (action === "list_shuffle" && !$response.find(".alert-danger, .text-danger-emphasis").length) {
+        playSound("shuffle");
+    }
+}
+
+$(document).on("click", ".module-sound-btn", function() {
+    window.randSound.setEnabled(!window.randSound.isEnabled());
+});
+$(document).on("change", "#randPrefSound", function() {
+    if (window.randSound) {
+        window.randSound.setEnabled(this.checked);
+    }
+});
+document.addEventListener("randsoundchange", syncSoundControls);
+
+function loadModuleHelp(moduleName) {
+    const $modal = $("#moduleHelpModal");
+    const $body = $modal.find(".module-help-body");
+    $modal.find(".module-help-title").text((moduleHelpTitles()[moduleName] || "Tool") + " help");
+    if (moduleHelpCache[moduleName]) {
+        $body.html(moduleHelpCache[moduleName]);
+        return;
+    }
+    $body.html(buildLoadingHtml("Loading help..."));
+    $.get("module_help.php", { module: moduleName })
+        .done(function(html) {
+            moduleHelpCache[moduleName] = html;
+            $body.html(html);
+        })
+        .fail(function(xhr) {
+            $body.html(xhr && xhr.responseText ? xhr.responseText : "<div class='alert alert-danger'>Could not load help.</div>");
+        });
+}
+
+// The button opens the modal itself (data-bs-toggle); this fills in the title and text.
+$(document).on("click", ".module-help-btn", function() {
+    loadModuleHelp($(this).attr("data-module"));
+});
+
+/* ===================================================================== */
+/*          Token Calculator: model filter + details state               */
+/* ===================================================================== */
+// Hidden model ids are stored, so models added later show by default.
+const TOKEN_CALC_HIDDEN_STORAGE_KEY = "rand.tokenCalcHidden";
+const TOKEN_CALC_DETAILS_STORAGE_KEY = "rand.tokenCalcDetailsOpen";
+
+function applyTokenCalcFilter($result) {
+    const hidden = readStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY);
+    const $rows = $result.find(".token-calc-row");
+    let cheapest = null;
+    $rows.each(function() {
+        const show = hidden.indexOf(this.dataset.model) === -1;
+        $(this).toggleClass("d-none", !show).find(".token-calc-cheapest").addClass("d-none");
+        if (show && (cheapest === null || parseFloat(this.dataset.total) < parseFloat(cheapest.dataset.total))) {
+            cheapest = this;
+        }
+    });
+    if (cheapest !== null && $rows.not(".d-none").length > 1) {
+        $(cheapest).find(".token-calc-cheapest").removeClass("d-none");
+    }
+    $result.find(".table-group-header").each(function() {
+        const provider = this.dataset.provider;
+        const any = $rows.filter(function() { return this.dataset.provider === provider && !$(this).hasClass("d-none"); }).length > 0;
+        $(this).toggleClass("d-none", !any);
+    });
+    $result.find(".token-calc-empty").toggleClass("d-none", cheapest !== null);
+    $result.find(".token-calc-model-check input").each(function() {
+        this.checked = hidden.indexOf(this.value) === -1;
+    });
+    // Highlight the provider button that matches the selection exactly.
+    $result.find("[data-tc-provider]").each(function() {
+        const provider = this.dataset.tcProvider;
+        const match = $rows.toArray().every(function(row) {
+            const visible = hidden.indexOf(row.dataset.model) === -1;
+            return visible === (provider === "" || row.dataset.provider === provider);
+        });
+        $(this).toggleClass("active", match);
+    });
+}
+
+function setTokenCalcHidden($result, hidden) {
+    writeStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY, hidden);
+    applyTokenCalcFilter($result);
+}
+
+function initTokenCalcResult($result) {
+    // Open unless the user closed it.
+    let open = true;
+    try { open = window.localStorage.getItem(TOKEN_CALC_DETAILS_STORAGE_KEY) !== "0"; } catch (e) {}
+    // "toggle" does not bubble, so bind it on the element itself.
+    $result.find(".token-calc-details").prop("open", open).on("toggle", function() {
+        try { window.localStorage.setItem(TOKEN_CALC_DETAILS_STORAGE_KEY, this.open ? "1" : "0"); } catch (e) {}
+    });
+    applyTokenCalcFilter($result);
+}
+
+$(document).on("click", ".token-calc-result [data-tc-provider]", function() {
+    const $result = $(this).closest(".token-calc-result");
+    const provider = this.dataset.tcProvider;
+    const hidden = $result.find(".token-calc-row").filter(function() {
+        return provider !== "" && this.dataset.provider !== provider;
+    }).map(function() { return this.dataset.model; }).get();
+    setTokenCalcHidden($result, hidden);
+});
+
+$(document).on("click", ".token-calc-result [data-tc-select]", function() {
+    const $result = $(this).closest(".token-calc-result");
+    const hidden = this.dataset.tcSelect === "none"
+        ? $result.find(".token-calc-row").map(function() { return this.dataset.model; }).get()
+        : [];
+    setTokenCalcHidden($result, hidden);
+});
+
+// Generate tab: send the generated text to the Count tab and count it.
+$(document).on("click", ".token-gen-count", function() {
+    // Trimmed like copyToClipboard(): the markup adds whitespace around the text.
+    const text = $(this).closest(".copyable-content").find(".copyable-body").text().trim();
+    const $module = $("#token_calc");
+    activateSubtab($module, "count");
+    history.replaceState(null, "", "#token_calc/count");
+    try { window.localStorage.setItem("rand.subnav.token_calc", "count"); } catch (e) {}
+    $("#token_text").val(text);
+    $("#tokenCalcForm").find("button[type=submit]").trigger("click");
+});
+
+$(document).on("change", ".token-calc-model-check input", function() {
+    const $result = $(this).closest(".token-calc-result");
+    const hidden = readStoredList(TOKEN_CALC_HIDDEN_STORAGE_KEY).filter(function(id) { return id !== this.value; }, this);
+    if (!this.checked) {
+        hidden.push(this.value);
+    }
+    setTokenCalcHidden($result, hidden);
+});
+
+/* ===================================================================== */
+/*                       FUNCTION: initIconSelects                        */
+/* ===================================================================== */
+// <select data-icon-select>: brand icons (data-brand on options and optgroups) via
+// Tom Select with Tabler's theme. The native select stays if the CDN can't be reached.
+const TOM_SELECT_SRC = "https://cdn.jsdelivr.net/npm/tom-select@2.7.0/dist/js/tom-select.base.min.js";
+// Order matters: Tabler's file only overrides Tom Select's Bootstrap 5 theme.
+const TOM_SELECT_CSS = [
+    "https://cdn.jsdelivr.net/npm/tom-select@2.7.0/dist/css/tom-select.bootstrap5.min.css",
+    "https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler-vendors.min.css"
+];
+
+function initIconSelects($scope) {
+    const $selects = $scope.find("select[data-icon-select]");
+    if (!$selects.length) {
+        return;
+    }
+    const withIcon = function(className, data, label, escape) {
+        const icon = data.brand ? '<span class="brand-icon brand-icon--' + escape(data.brand) + '" aria-hidden="true"></span>' : "";
+        return '<div class="' + className + '">' + icon + escape(label) + "</div>";
+    };
+    $.when(loadScriptOnce(TOM_SELECT_SRC), ...TOM_SELECT_CSS.map(loadStyleOnce)).then(function() {
+        $selects.each(function() {
+            if (this.tomselect) {
+                return;
+            }
+            new TomSelect(this, {
+                controlInput: null,
+                maxOptions: null,
+                render: {
+                    option: (data, escape) => withIcon("option", data, data.text, escape),
+                    item: (data, escape) => withIcon("item", data, data.text, escape),
+                    optgroup_header: (data, escape) => withIcon("optgroup-header", data, data.label, escape)
+                }
+            });
+        });
+    });
 }
 
 /* ===================================================================== */
@@ -3112,6 +3388,7 @@ function loadModule(moduleName) {
             ensureEnhancersForScope($mod).always(function() {
                 addRandomDataButtons($mod);
                 initSubnetMaskUi($mod);
+                initIconSelects($mod);
                 initSyntaxHighlightUi($mod);
             });
         }).fail(function() {
@@ -3608,7 +3885,8 @@ function buildDie(result, sides, size, labels) {
     };
 }
 
-function animateDie(parts) {
+// `sound` (optional) is {name, volume}, played each time the die hits the table.
+function animateDie(parts, sound) {
     const tilt = randomBetween(-7, 7);
     const restDie = "rotate(" + tilt + "deg)";
     parts.solid.style.transform = parts.rest;
@@ -3618,7 +3896,7 @@ function animateDie(parts) {
             parts.badge.classList.add("dice-result-badge-shown");
         }
     };
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (prefersReducedMotion()) {
         showBadge();
         return Promise.resolve();
     }
@@ -3639,6 +3917,12 @@ function animateDie(parts) {
         hop(-7, 0.88, 0),
         hop(0, 1, 0)
     ], timing);
+    if (sound) {
+        // Offsets where hop() is back at 0, each bounce softer than the last.
+        [[0.42, 1], [0.76, 0.5], [1, 0.25]].forEach(function(hit) {
+            playSound(sound.name, { delay: (timing.delay + timing.duration * hit[0]) / 1000, volume: sound.volume * hit[1] });
+        });
+    }
     return Promise.all([tumble.finished, bounce.finished]).then(showBadge);
 }
 
@@ -3669,7 +3953,18 @@ function renderDiceRoll($response) {
     dice.forEach(function(parts) { tray.appendChild(parts.die); });
 
     $roll.addClass("dice-roll-rolling");
-    return Promise.all(dice.map(animateDie)).finally(function() {
+    const soundName = labels ? "coin" : "dice";
+    if (prefersReducedMotion()) {
+        playSound(soundName);
+    } else if (labels) {
+        playSound("coin-flip");
+    }
+    // A big roll sounds the same with a handful of audible dice.
+    const audible = Math.min(dice.length, DICE_SOUND_MAX);
+    const sound = { name: soundName, volume: Math.pow(audible, -0.25) };
+    return Promise.all(dice.map(function(parts, i) {
+        return animateDie(parts, i < audible ? sound : null);
+    })).finally(function() {
         $roll.removeClass("dice-roll-rolling");
     });
 }
@@ -3724,6 +4019,41 @@ function recordResultHistory($response) {
     addResultHistory(el.dataset.historyTool, el.dataset.historyText || "", tally);
 }
 
+const RESULT_HISTORY_UNITS = [["year", 365], ["month", 30], ["week", 7], ["day", 1]];
+
+// "just now", "5 minutes ago", "yesterday", "3 weeks ago"
+function formatRelativeTime(ms) {
+    const minutes = Math.floor((Date.now() - ms) / 60000);
+    if (minutes < 1) {
+        return "just now";
+    }
+    const exact = new Intl.RelativeTimeFormat("en");
+    if (minutes < 60) {
+        return exact.format(-minutes, "minute");
+    }
+    if (minutes < 24 * 60) {
+        return exact.format(-Math.floor(minutes / 60), "hour");
+    }
+    // Calendar days, so "yesterday" is never the day before yesterday
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86400000);
+    if (days === 1) {
+        return "yesterday";
+    }
+    const [unit, size] = RESULT_HISTORY_UNITS.find(function(entry) { return days >= entry[1]; });
+    return exact.format(-Math.floor(days / size), unit);
+}
+
+function formatFullDateTime(ms) {
+    return new Date(ms).toLocaleString(undefined, { dateStyle: "full", timeStyle: "medium" });
+}
+
+// Set the label of a .rand-history-time button: relative, or the full date once clicked
+function updateHistoryTime(button) {
+    const ms = Date.parse($(button).find("time").attr("datetime"));
+    const label = button.classList.contains("is-full") ? formatFullDateTime(ms) : formatRelativeTime(ms);
+    $(button).find("time").text(label);
+}
+
 function renderResultHistory(tool) {
     const data = readResultHistory(tool);
     $(".rand-history").filter(function() { return this.dataset.history === tool; }).each(function() {
@@ -3753,9 +4083,11 @@ function renderResultHistory(tool) {
 
         const $list = $("<ol>", { class: "rand-history-list" });
         data.items.forEach(function(item) {
-            const when = new Date(item.t);
+            const $time = $("<button>", { type: "button", class: "rand-history-time", title: formatFullDateTime(item.t) })
+                .append($("<time>", { datetime: new Date(item.t).toISOString() }));
+            updateHistoryTime($time[0]);
             $list.append($("<li>")
-                .append($("<time>", { datetime: when.toISOString(), text: when.toLocaleTimeString() }))
+                .append($time)
                 .append($("<span>", { text: item.text })));
         });
         $box.append($list).prop("hidden", false);
@@ -3773,6 +4105,8 @@ function initResultHistoryUi($scope) {
 /*                        FUNCTION: document.ready                       */
 /* ===================================================================== */
 $(document).ready(function() {
+
+    syncSoundControls();
 
     if (window.randUiPrefs) {
         var p0 = window.randUiPrefs.read();
@@ -3899,9 +4233,10 @@ $(document).ready(function() {
 
         // Set clicked button as form value
         if (clickedGenBtn.length) {
-            var name = clickedGenBtn.length ? clickedGenBtn.attr("name") : "";
-            var value = clickedGenBtn.length ? clickedGenBtn.attr("value") : "";
-            if (name != "action" && name != "") {
+            var name = clickedGenBtn.attr("name") || "";
+            var value = clickedGenBtn.attr("value") || "";
+            // A button without a name must not reach setFormVal(), whose default name is "action".
+            if (name !== "" && name !== "action") {
                 setFormVal(form, name, value);
             }
         }
@@ -3957,9 +4292,14 @@ $(document).ready(function() {
             };
         }
 
-        if (["eightball", "card_draw"].includes(form.data("action") || "")) {
+        const soundAction = form.data("action") || "";
+        if (window.randSound && SOUND_ACTIONS.includes(soundAction)) {
+            window.randSound.unlock();
+        }
+        if (["eightball", "card_draw", "list_shuffle"].includes(soundAction)) {
             submitOpts.onSuccess = function(dataOut) {
                 showData(responseDiv, dataOut);
+                playResultSound(soundAction, responseDiv);
                 // CSS reveal/deal animation: add to "Recent results" once it has finished.
                 const animations = responseDiv[0].getAnimations ? responseDiv[0].getAnimations({ subtree: true }) : [];
                 Promise.allSettled(animations.map(function(a) { return a.finished; }))
@@ -3974,6 +4314,16 @@ $(document).ready(function() {
     /* ===================================================================== */
     /*                    Use as input (two-way converters)                  */
     /* ===================================================================== */
+    /** Set a select/input by name; for radio groups, check the radio with that value. */
+    function setNamedFieldValue($form, name, value) {
+        var $field = $form.find('[name="' + name + '"]');
+        if (!$field.length) return;
+        if ($field.is(':radio')) {
+            $field.filter(function() { return $(this).val() === String(value); }).prop('checked', true).trigger('change');
+        } else {
+            $field.val(value).trigger('change');
+        }
+    }
     window._useAsInputUndo = window._useAsInputUndo || {};
     $(document).on('click', '.btn-use-as-input', function() {
         var $btn = $(this);
@@ -4006,8 +4356,7 @@ $(document).ready(function() {
             if (setSelectUndo !== undefined && setSelectUndo !== '') {
                 var setSelectName = $btn.data('set-select-name');
                 if (setSelectName) {
-                    var $sel = $form.find('[name="' + setSelectName + '"]');
-                    if ($sel.length) $sel.val(setSelectUndo);
+                    setNamedFieldValue($form, setSelectName, setSelectUndo);
                 }
             }
             delete window._useAsInputUndo[copyableId];
@@ -4033,8 +4382,7 @@ $(document).ready(function() {
         var setSelectName = $btn.data('set-select-name');
         var setSelectValue = $btn.data('set-select-value');
         if (setSelectName && setSelectValue !== undefined) {
-            var $sel = $form.find('[name="' + setSelectName + '"]');
-            if ($sel.length) $sel.val(setSelectValue);
+            setNamedFieldValue($form, setSelectName, setSelectValue);
         }
     });
 
@@ -4076,6 +4424,15 @@ $(document).ready(function() {
         } catch (e) {}
         renderResultHistory(tool);
     });
+
+    // Click a time in the list to switch between relative time and full date
+    $(document).on("click", ".rand-history-time", function() {
+        this.classList.toggle("is-full");
+        updateHistoryTime(this);
+    });
+    window.setInterval(function() {
+        $(".rand-history-time:not(.is-full)").each(function() { updateHistoryTime(this); });
+    }, 30000);
 
     // Seed switch (seed_field_html()): show the seed input only while it is on
     $(document).on("change", "[data-seed-toggle]", function() {
@@ -4128,6 +4485,9 @@ $(document).ready(function() {
             ["Operating system", data.os]
         ];
 
+        if (data.commit) {
+            rows.splice(1, 0, ["Commit", '<a href="' + escapeHtml(data.repo_url + "/commit/" + data.commit) + '" target="_blank" rel="noopener noreferrer" title="' + escapeHtml(data.commit) + '"><code>' + escapeHtml(data.commit.slice(0, 7)) + "</code></a>"]);
+        }
         if (data.docker_image_version) {
             rows.push(["Docker image label", data.docker_image_version]);
         }
@@ -4136,10 +4496,6 @@ $(document).ready(function() {
         }
 
         var html = "";
-        if (data.demo_url) {
-            html += '<p class="mb-3"><a class="btn ' + btnClass('primary') + ' btn-sm" href="' + escapeHtml(data.demo_url) + '" target="_blank" rel="noopener noreferrer">';
-            html += '<i class="icon-external-link me-1" aria-hidden="true"></i>Live demo</a></p>';
-        }
         html += '<div class="about-info-summary mb-4">';
         html += '<dl class="row about-info-dl mb-0">';
         rows.forEach(function(row) {
@@ -4254,11 +4610,8 @@ $(document).ready(function() {
             cache: false
         }).done(function(markdownText) {
             ensureMarkdownAssets().done(function() {
-                marked.setOptions({
-                    breaks: true,
-                    gfm: true
-                });
-                changelog.html(marked.parse(markdownText));
+                // Options for this call only: a global setOptions() would change the Markdown editor too.
+                changelog.html(marked.parse(markdownText, { breaks: true, gfm: true }));
                 changelogLoaded = true;
             }).fail(function() {
                 changelog.html("<pre>" + $("<div>").text(markdownText).html() + "</pre>");

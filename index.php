@@ -5,14 +5,14 @@
 
 <!-- <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous"> -->
 <link rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.1/dist/css/tabler.min.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@1.88.0/font/lucide.css">
+  href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@1.94.0/font/lucide.css">
 
 <script defer src="https://code.jquery.com/jquery-4.1.0.min.js"
     integrity="sha256-hjRvPkFLO1JGZFMXGrzdpG6TlsHDyjp4PQeqLWRcMzk=" crossorigin="anonymous"></script>
 <!-- <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script> -->
 <script defer
-  src="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.1/dist/js/tabler.min.js">
+  src="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/js/tabler.min.js">
 </script>
 
 <!-- Marked / Highlight.js (e.g. markdown) are loaded on demand in js/rand.js -->
@@ -25,6 +25,10 @@
 <!--In the <head>-->
 
 <title>Rand</title>
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="theme-color" content="#111111">
 
 <body class="theme-dark">
     <script src="js/rand_ui_boot.js"></script>
@@ -67,6 +71,7 @@ include_once("modules/dashboard.php");
                     </ul>
                     <div class="tab-content p-3 about-modal-tab-content" id="aboutModalTabContent">
                         <div class="tab-pane fade show active" id="aboutTabPane" role="tabpanel" aria-labelledby="aboutTabBtn" tabindex="0">
+                            <p class="mb-3"><?= github_button() ?></p>
                             <div id="aboutInfoPanel">
                                 <div class="tool-loading">
                                     <div class="spinner-border text-primary tool-loading-spinner" role="status">
@@ -132,6 +137,33 @@ include_once("modules/dashboard.php");
         </div>
     </div>
 
+    <?php
+    // Shared help modal: rand.js adds a ? button to tools listed in data-help-titles and loads module_help.php into the body.
+    $helpTitles = [];
+    foreach ($navbarItems as $navCategory) {
+        foreach ($navCategory["subitems"] ?? [] as $navName => $navItem) {
+            if (module_help_html($navName) !== null) {
+                $helpTitles[$navName] = $navItem["formalName"] ?? ucfirst($navName);
+            }
+        }
+    }
+    ?>
+    <div class="modal fade" tabindex="-1" id="moduleHelpModal" aria-labelledby="moduleHelpModalLabel" aria-hidden="true"
+        data-help-titles="<?= htmlspecialchars(json_encode($helpTitles), ENT_QUOTES, 'UTF-8') ?>">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h4 mb-0" id="moduleHelpModalLabel"><?= icon("circle-question-mark") ?> <span class="module-help-title">Help</span></h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body module-help-body"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="error"></div>
 
 
@@ -139,6 +171,7 @@ include_once("modules/dashboard.php");
     </footer>
 </body>
 
+<script defer src="js/rand_sound.js"></script>
 <script defer src="js/rand.js"></script>
 
 <script>

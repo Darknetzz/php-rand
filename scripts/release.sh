@@ -3,19 +3,23 @@
 # 1) Ensure CHANGELOG.md [Unreleased] contains all shipped changes.
 # 2) Run ./scripts/release.sh --dry-run and validate output.
 # 3) Run ./scripts/release.sh X.Y.Z and review modified files.
-# 4) Commit + tag + push (or follow interactive prompts).
-# 5) Complete GitHub release + Docker publish steps.
-# 6) Sync release branch into main (direct merge or PR path).
+# 4) Commit + tag + push to origin (GitLab; or follow interactive prompts).
+#    GitLab CI then publishes Docker images and creates the GitLab + GitHub Releases;
+#    GitHub gets the branch and tag from the GitLab push mirror.
+# 5) Sync release branch into main (direct merge, or a GitLab MR if main is protected).
 # Rotate CHANGELOG.md [Unreleased] into [vX.Y.Z] (YYYY-MM-DD), reset Unreleased, bump docker-image.config,
-# then optionally commit + tag + push, GitHub release (gh), and local Docker publish.
+# then optionally commit + tag + push and merge into main. Local GitHub release (gh) and
+# Docker publish are opt-in fallbacks (CREATE_GH_RELEASE=1, PUBLISH_DOCKER=1).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHANGELOG="$ROOT/CHANGELOG.md"
 
-# gh has no -C (unlike git). Use `command gh` so a user alias/function cannot inject broken flags (e.g. gh -C).
+# origin is GitLab (source of truth); GitHub is a read-only push mirror, so gh cannot infer
+# the repo from a remote. Use `command gh` so a user alias/function cannot inject broken flags.
+GH_REPO="${GH_REPO:-Darknetzz/php-rand}"
 run_gh() {
-  (cd "$ROOT" && command gh "$@")
+  (cd "$ROOT" && command gh "$@" -R "$GH_REPO")
 }
 DOCKER_CONFIG="$ROOT/docker-image.config"
 DRY_RUN=0
@@ -24,10 +28,11 @@ VERSION_RAW=""
 CREATE_GH_RELEASE="${CREATE_GH_RELEASE:-}"
 PUBLISH_DOCKER="${PUBLISH_DOCKER:-}"
 MERGE_RELEASE_TO_MAIN="${MERGE_RELEASE_TO_MAIN:-}"
-MERGE_TO_MAIN_VIA_PR="${MERGE_TO_MAIN_VIA_PR:-}"
+# MERGE_TO_MAIN_VIA_PR is the old name, still accepted.
+MERGE_TO_MAIN_VIA_MR="${MERGE_TO_MAIN_VIA_MR:-${MERGE_TO_MAIN_VIA_PR:-}}"
 RELEASE_BRANCH="${RELEASE_BRANCH:-dev}"
 MAIN_BRANCH="${MAIN_BRANCH:-main}"
-GITLAB_REMOTE="${GITLAB_REMOTE:-gitlab}"
+REMOTE="${REMOTE:-origin}"
 
 # Read prompts from the controlling terminal so stdin is never drained by git/ssh (set -e would exit on failed read).
 # True only when a controlling terminal can actually be opened; `[[ -r /dev/tty ]]` checks
@@ -55,18 +60,20 @@ usage() {
   echo "  of the first ## [vM.m.p] heading in CHANGELOG.md (newest section after [Unreleased])."
   echo "  Press Enter at the prompt to accept the suggested default."
   echo "  --dry-run        Write merged changelog to stdout only (no file writes, no git/docker)."
-  echo "  --publish-only   Skip changelog; push tag to GITLAB_REMOTE, run GitHub release (gh) + docker-pushimage.sh for X.Y.Z"
-  echo "                   (use after you already pushed the tag)."
+  echo "  --publish-only   Skip changelog; push tag vX.Y.Z to REMOTE if missing, then the optional"
+  echo "                   fallbacks below and the merge into main (use after you already tagged)."
+  echo ""
+  echo "  A pushed version tag makes GitLab CI publish Docker images and create the GitLab and"
+  echo "  GitHub Releases (GitHub gets the tag from the GitLab push mirror)."
   echo ""
   echo "  Environment:"
-  echo "    CREATE_GH_RELEASE=1     After push, run: gh release create (skipped if release already exists)."
-  echo "    PUBLISH_DOCKER=1        After push, run ./docker-pushimage.sh (local Hub/GHCR publish)."
-  echo "    MERGE_RELEASE_TO_MAIN=1 After gh/docker, sync RELEASE_BRANCH into MAIN_BRANCH (see MERGE_TO_MAIN_VIA_PR)."
-  echo "    MERGE_TO_MAIN_VIA_PR=1  Skip direct push; open a PR base=MAIN head=RELEASE (for protected main)."
+  echo "    MERGE_RELEASE_TO_MAIN=1 After push, merge RELEASE_BRANCH into MAIN_BRANCH and push (no prompt)."
+  echo "    MERGE_TO_MAIN_VIA_MR=1  Skip the direct push; open a GitLab MR RELEASE -> MAIN (needs glab)."
+  echo "    CREATE_GH_RELEASE=1     Fallback: gh release create locally (skipped if it already exists)."
+  echo "    PUBLISH_DOCKER=1        Fallback: run ./docker-pushimage.sh locally."
   echo "    RELEASE_BRANCH / MAIN_BRANCH  Override branch names (defaults: dev, main)."
-  echo "    GITLAB_REMOTE           Remote that also gets branch + tag (default: gitlab; skipped if missing)."
-  echo "                            GitLab CI there creates the GitLab Release and publishes Docker images."
-  echo "  Docker images: GitLab CI on gitlab01 (primary); local ./docker-pushimage.sh remains as fallback."
+  echo "    REMOTE                  Git remote to push to (default: origin, the GitLab project)."
+  echo "    GH_REPO                 GitHub mirror for the gh fallback (default: Darknetzz/php-rand)."
   exit "${1:-0}"
 }
 
@@ -144,22 +151,19 @@ maybe_gh_release() {
   echo "Created GitHub release v${VERSION} via gh."
 }
 
-# Push branch (optional) + tag to GITLAB_REMOTE so GitLab CI creates the GitLab Release.
-push_to_gitlab() {
+# Push branch (optional) + tag to REMOTE. On GitLab the tag starts the release pipeline:
+# Docker images, GitLab Release and GitHub Release (after the push mirror syncs the tag).
+push_release() {
   local br=${1:-}
-  if ! git -C "$ROOT" remote get-url "$GITLAB_REMOTE" &>/dev/null; then
-    echo "No git remote '$GITLAB_REMOTE'; skipping GitLab tag/release push." >&2
-    return 0
-  fi
-  if [[ -n "$br" ]] && ! git -C "$ROOT" push "$GITLAB_REMOTE" "$br"; then
-    echo "WARN: push of $br to $GITLAB_REMOTE failed." >&2
+  if [[ -n "$br" ]] && ! git -C "$ROOT" push "$REMOTE" "$br"; then
+    echo "ERROR: push of $br to $REMOTE failed." >&2
     return 1
   fi
-  if ! git -C "$ROOT" push "$GITLAB_REMOTE" "v${VERSION}"; then
-    echo "WARN: push of tag v${VERSION} to $GITLAB_REMOTE failed (GitLab Release will not be created)." >&2
+  if ! git -C "$ROOT" push "$REMOTE" "v${VERSION}"; then
+    echo "ERROR: push of tag v${VERSION} to $REMOTE failed (no release pipeline)." >&2
     return 1
   fi
-  echo "Pushed v${VERSION} to $GITLAB_REMOTE (GitLab CI creates the GitLab Release)."
+  echo "Pushed v${VERSION} to $REMOTE: GitLab CI publishes Docker images and creates the GitLab + GitHub Releases."
 }
 
 maybe_docker_push() {
@@ -170,51 +174,26 @@ maybe_docker_push() {
   (cd "$ROOT" && bash ./docker-pushimage.sh)
 }
 
-post_push_gh_prompt() {
+# Local fallbacks for what GitLab CI does anyway; opt-in only.
+run_fallbacks() {
   if [[ "$CREATE_GH_RELEASE" == "1" ]]; then
     maybe_gh_release || true
-    return
   fi
-  local yn
-  yn="$(read_tty "Create GitHub release with gh? [Y/n] ")"
-  if [[ -z "$yn" ]] || [[ "$yn" =~ ^[yY] ]]; then
-    maybe_gh_release || true
-  fi
-}
-
-post_push_docker_prompt() {
   if [[ "$PUBLISH_DOCKER" == "1" ]]; then
     maybe_docker_push || true
-    return
-  fi
-  local yn
-  yn="$(read_tty "Run ./docker-pushimage.sh (release tags from docker-image.config)? [Y/n] ")"
-  if [[ -z "$yn" ]] || [[ "$yn" =~ ^[yY] ]]; then
-    maybe_docker_push || true
   fi
 }
 
-create_pr_release_to_main() {
+create_mr_release_to_main() {
   local rb="${RELEASE_BRANCH:-dev}"
   local mb="${MAIN_BRANCH:-main}"
-  if ! type -P gh &>/dev/null; then
-    echo "Install GitHub CLI (gh) or open a PR manually: ${rb} -> ${mb} on GitHub." >&2
+  if ! type -P glab &>/dev/null; then
+    echo "Install GitLab CLI (glab) or open a merge request manually: ${rb} -> ${mb}." >&2
     return 1
   fi
-  git -C "$ROOT" fetch origin "$rb" "$mb" || return 1
-  local existing
-  existing="$(run_gh pr list -B "$mb" -H "$rb" -s open --json number -q '.[0].number // empty' 2>/dev/null || true)"
-  if [[ -n "$existing" ]]; then
-    echo "Open PR already exists for ${rb} -> ${mb}: #$existing"
-    run_gh pr view "$existing" --web 2>/dev/null || true
-    return 0
-  fi
-  local pr_body
-  # Use \x60 for markdown backticks (avoids SC2016 / command-substitution parsing).
-  pr_body="$(printf $'\x60%s\x60 into \x60%s\x60 after release **v%s**. Merge when checks pass (repository rules may require PR review).' "$rb" "$mb" "$VERSION")"
-  run_gh pr create --base "$mb" --head "$rb" \
+  (cd "$ROOT" && command glab mr create --source-branch "$rb" --target-branch "$mb" \
     --title "Release v${VERSION}: merge ${rb} into ${mb}" \
-    --body "$pr_body"
+    --description "Merge \`${rb}\` into \`${mb}\` after release **v${VERSION}**." --yes)
 }
 
 maybe_merge_release_into_main() {
@@ -225,29 +204,28 @@ maybe_merge_release_into_main() {
     echo "Skip merge to $mb: not on $rb (on $back). Set RELEASE_BRANCH or checkout $rb to enable."
     return 0
   fi
-  git -C "$ROOT" fetch origin "$rb" "$mb" || {
-    echo "ERROR: git fetch origin $rb $mb failed." >&2
+  git -C "$ROOT" fetch "$REMOTE" "$rb" "$mb" || {
+    echo "ERROR: git fetch $REMOTE $rb $mb failed." >&2
     return 1
   }
-  if ! git -C "$ROOT" show-ref --verify --quiet "refs/remotes/origin/$mb"; then
-    echo "origin/$mb not found; skipping merge to main."
+  if ! git -C "$ROOT" show-ref --verify --quiet "refs/remotes/$REMOTE/$mb"; then
+    echo "$REMOTE/$mb not found; skipping merge to main."
     return 0
   fi
 
-  if [[ "${MERGE_TO_MAIN_VIA_PR:-}" == "1" ]]; then
-    echo "MERGE_TO_MAIN_VIA_PR=1: opening PR ${rb} -> ${mb} (skipping direct push to protected main)."
-    git -C "$ROOT" checkout "$rb" || true
-    create_pr_release_to_main
+  if [[ "${MERGE_TO_MAIN_VIA_MR:-}" == "1" ]]; then
+    echo "MERGE_TO_MAIN_VIA_MR=1: opening MR ${rb} -> ${mb} (skipping direct push to protected main)."
+    create_mr_release_to_main
     return $?
   fi
 
   if git -C "$ROOT" show-ref --verify --quiet "refs/heads/$mb"; then
     git -C "$ROOT" checkout "$mb" || return 1
   else
-    git -C "$ROOT" checkout -b "$mb" "origin/$mb" || return 1
+    git -C "$ROOT" checkout -b "$mb" "$REMOTE/$mb" || return 1
   fi
-  if ! git -C "$ROOT" pull --no-edit origin "$mb"; then
-    echo "ERROR: could not update local $mb from origin." >&2
+  if ! git -C "$ROOT" pull --no-edit "$REMOTE" "$mb"; then
+    echo "ERROR: could not update local $mb from $REMOTE." >&2
     git -C "$ROOT" checkout "$rb" || true
     return 1
   fi
@@ -255,20 +233,16 @@ maybe_merge_release_into_main() {
     echo "ERROR: merge conflict merging $rb into $mb. Resolve on $mb, push, then: git checkout $rb" >&2
     return 1
   fi
-  if git -C "$ROOT" push origin "$mb"; then
+  if git -C "$ROOT" push "$REMOTE" "$mb"; then
     git -C "$ROOT" checkout "$rb" || true
-    echo "Merged $rb into $mb and pushed. GitHub default branch should match the release line."
+    echo "Merged $rb into $mb and pushed to $REMOTE (the push mirror updates GitHub)."
     return 0
   fi
 
-  echo "WARN: push to origin/$mb failed (branch protection?). Resetting local $mb to match remote and opening a PR." >&2
-  git -C "$ROOT" reset --hard "origin/$mb"
+  echo "WARN: push to $REMOTE/$mb failed (branch protection?). Resetting local $mb to match remote and opening an MR." >&2
+  git -C "$ROOT" reset --hard "$REMOTE/$mb"
   git -C "$ROOT" checkout "$rb" || true
-  if create_pr_release_to_main; then
-    echo "Open the PR on GitHub and merge when allowed by repository rules."
-    return 0
-  fi
-  return 1
+  create_mr_release_to_main
 }
 
 post_push_merge_to_main_prompt() {
@@ -337,21 +311,21 @@ if [[ "$PUBLISH_ONLY" -eq 1 ]]; then
     echo "Updated $DOCKER_CONFIG: VERSION=v${VERSION}"
   fi
   echo ""
-  echo "Post-release: GitLab tag + GitHub (gh) + Docker. Tag v${VERSION} should already exist on the remote."
+  echo "Post-release for v${VERSION}: tag on ${REMOTE}, optional fallbacks, merge into main."
   pub_br="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
-  push_to_gitlab || true
+  if git -C "$ROOT" ls-remote --exit-code --tags "$REMOTE" "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+    echo "Tag v${VERSION} is already on ${REMOTE}."
+  elif git -C "$ROOT" rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+    push_release || exit 1
+  else
+    echo "ERROR: tag v${VERSION} exists neither locally nor on ${REMOTE}." >&2
+    exit 1
+  fi
+  run_fallbacks
   if has_tty; then
-    post_push_gh_prompt
-    post_push_docker_prompt
     post_push_merge_to_main_prompt "$pub_br"
   else
-    echo "No /dev/tty: set CREATE_GH_RELEASE=1 and/or PUBLISH_DOCKER=1 and/or MERGE_RELEASE_TO_MAIN=1."
-    if [[ "$CREATE_GH_RELEASE" == "1" ]]; then
-      maybe_gh_release || true
-    fi
-    if [[ "$PUBLISH_DOCKER" == "1" ]]; then
-      maybe_docker_push || true
-    fi
+    echo "No /dev/tty: set MERGE_RELEASE_TO_MAIN=1 to merge into main without a prompt."
     if [[ "$MERGE_RELEASE_TO_MAIN" == "1" ]]; then
       maybe_merge_release_into_main "$pub_br" || true
     fi
@@ -420,10 +394,12 @@ parts.insert(idx + 1, new_release.strip())
 out = sep.join(parts)
 
 if dry:
-    print(out)
+    # UTF-8 + LF on every OS (Windows Python would write cp1252 + CRLF).
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    sys.stdout.write(out)
     print("\n--- dry-run: file not written ---", file=sys.stderr)
 else:
-    cl_path.write_text(out, encoding="utf-8")
+    cl_path.write_text(out, encoding="utf-8", newline="\n")
     print(f"Updated {cl_path}: [Unreleased] -> [v{version}] ({release_date})")
 PY
 
@@ -442,11 +418,8 @@ echo ""
 echo "Next steps:"
 echo "  git add CHANGELOG.md docker-image.config && git commit -m \"Release v${VERSION}\""
 echo "  git tag -a \"v${VERSION}\" -m \"v${VERSION}\""
-echo "  git push && git push origin \"v${VERSION}\""
-echo "  git push ${GITLAB_REMOTE} && git push ${GITLAB_REMOTE} \"v${VERSION}\""
-echo "  gh release create \"v${VERSION}\" --title \"v${VERSION}\" --notes-file <(./scripts/extract_changelog_section.sh CHANGELOG.md \"[v${VERSION}]\") --verify-tag"
-echo "  (GitLab CI creates the GitLab and GitHub Releases and publishes Docker images when the tag reaches ${GITLAB_REMOTE};"
-echo "   the gh command above is only a manual fallback.)"
+echo "  git push ${REMOTE} HEAD && git push ${REMOTE} \"v${VERSION}\""
+echo "  (GitLab CI then publishes Docker images and creates the GitLab and GitHub Releases.)"
 echo "  Then merge ${RELEASE_BRANCH:-dev} into ${MAIN_BRANCH:-main} so the default branch matches the release."
 echo ""
 
@@ -460,21 +433,18 @@ if has_tty; then
       git -C "$ROOT" tag -a "v${VERSION}" -m "v${VERSION}"
       echo "Created commit and tag v${VERSION}."
       PUSHED=0
-      ans2="$(read_tty "Push branch and tag to origin and ${GITLAB_REMOTE}? [y/N] ")"
+      ans2="$(read_tty "Push branch and tag to ${REMOTE} ($(git -C "$ROOT" remote get-url "$REMOTE" 2>/dev/null))? [y/N] ")"
       case "${ans2}" in
         y|Y|yes|YES)
           br="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)"
-          git -C "$ROOT" push origin "$br" && git -C "$ROOT" push origin "v${VERSION}"
-          PUSHED=1
-          push_to_gitlab "$br" || true
+          push_release "$br" && PUSHED=1
           ;;
         *) echo "Skipped push." ;;
       esac
 
       if [[ "$PUSHED" -eq 1 ]]; then
         echo ""
-        post_push_gh_prompt
-        post_push_docker_prompt
+        run_fallbacks
         post_push_merge_to_main_prompt "$br"
       fi
       ;;

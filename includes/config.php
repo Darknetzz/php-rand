@@ -9,7 +9,7 @@ define("APP_ROOT", dirname(__FILE__, 2));
 # Site
 define("SITE_TITLE", "RAND");
 define("SITE_BASE_URL", $_SERVER["REQUEST_SCHEME"] . "://" . $_SERVER["HTTP_HOST"]);
-define("DEMO_URL", "https://rand.demo.roste.org/");
+define("REPO_URL", "https://github.com/Darknetzz/php-rand");
 
 # UI
 // Action button style: false = filled (btn-primary), true = outline (btn-outline-primary).
@@ -49,8 +49,14 @@ define("PASSPHRASE_SYMBOLS", "!@#$%^&*?=+");
 # Levenshtein: max characters per string (O(m×n) pure-PHP UTF-8 implementation)
 define("LEVENSHTEIN_MAX_CHARS", 1000);
 
+# Token calculator: max input bytes (tiktoken BPE in pure PHP)
+define("TOKEN_CALC_MAX_BYTES", 2000000);
+# Token calculator, Generate mode: max target tokens
+define("TOKEN_GEN_MAX_TOKENS", 100000);
+// Above this many tokens the generated text is not highlighted (one element per token is slow to render)
+define("TOKEN_GEN_MAX_HIGHLIGHT", 20000);
+
 # Encoding
 ini_set('default_charset', 'UTF-8');
 mb_internal_encoding('UTF-8');
 mb_http_output('UTF-8');
-mb_regex_encoding('UTF-8');

@@ -229,15 +229,14 @@ What it does:
 - recreates a fresh `Unreleased` template
 - sets `VERSION=vX.Y.Z` in `docker-image.config` so local Docker builds match the release
 - creates a release commit and annotated tag (`vX.Y.Z`; commit includes `CHANGELOG.md` and `docker-image.config`)
-- optionally pushes branch + tag after an explicit confirmation prompt
-- **GitHub Release:** created by the `github-release` GitLab CI job when the version tag reaches GitHub through the push mirror (`scripts/publish-github-release.sh`). The local prompt (from `/dev/tty`) that runs `gh release create` is now optional; the CI job skips releases that already exist.
-- **Docker Hub / GHCR images:** publish via **GitLab CI** on `gitlab01` when the version tag is pushed there (see `.gitlab-ci.yml`). Optional local fallback prompt runs `./docker-pushimage.sh` — default is **Y** if you still want a local publish.
+- optionally pushes branch + tag to `origin` (the GitLab project) after an explicit confirmation prompt. GitHub is a read-only push mirror and gets them from GitLab.
+- the tag starts the GitLab release pipeline: `docker-release` publishes the Docker Hub / GHCR images, `gitlab-release` creates the GitLab Release, and `github-release` creates the GitHub Release once the mirror has synced the tag (`scripts/publish-github-release.sh`)
 - then prompts to **merge `dev` into `main` and push** (default **Y**) so the default branch matches the release line; override branch names with `RELEASE_BRANCH` / `MAIN_BRANCH` if needed
-- if you already pushed the tag but skipped those steps: `./scripts/release.sh 1.2.10 --publish-only` (includes the same `gh`, Docker, and merge prompts when run from `dev`)
+- if you tagged but skipped the push or merge: `./scripts/release.sh 1.2.10 --publish-only` (pushes the tag if `origin` lacks it, then offers the merge when run from `dev`)
 
 ### Docker images
 
-**Primary (GitLab CI):** remote `ssh://git@gitlab01/kriss/php-rand.git` — push branch `dev` for rolling `:dev`/`:develop`, or a version tag (`vX.Y.Z`) for `:latest` + version tags. Set CI/CD variables `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and `GITHUB_TOKEN` (GHCR) on the GitLab project. Runner must allow Docker-in-Docker (privileged).
+**Primary (GitLab CI):** `origin`, `git@gitlab.roste.org:kriss/php-rand.git` — push branch `dev` for rolling `:dev`/`:develop`, or a version tag (`vX.Y.Z`) for `:latest` + version tags. Set CI/CD variables `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and `GITHUB_TOKEN` (GHCR) on the GitLab project. Runner must allow Docker-in-Docker (privileged).
 
 **Local fallback** (optional; GitHub Actions are not used):
 
@@ -252,23 +251,25 @@ Credentials: `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` and optional `GITHUB_TOKEN
 
 ### Rolling `dev-latest` release
 
-Every push of `dev` to `gitlab01` runs the `dev-latest` GitLab CI job (`scripts/publish-dev-latest.sh`). It recreates the **Dev Latest** pre-release on GitHub and updates the GitLab release of the same name, with the `dev-latest` tag moved to the new commit on both remotes. The notes link the commit and the `:dev` Docker image and include the `[Unreleased]` changelog section. `dev` must reach GitHub (`origin`) too: the job waits up to 10 minutes for it, and skips if GitHub `dev` is already newer.
+Every push of `dev` to `origin` (GitLab) runs the `dev-latest` GitLab CI job (`scripts/publish-dev-latest.sh`). It recreates the **Dev Latest** pre-release on GitHub and updates the GitLab release of the same name, with the `dev-latest` tag moved to the new commit on GitHub and GitLab. The notes link the commit and the `:dev` Docker image and include the `[Unreleased]` changelog section. `dev` reaches GitHub through the GitLab push mirror: the job waits up to 10 minutes for it, and skips if GitHub `dev` is already newer.
 
-Setup on the GitLab project: the GitHub token (`GH_TOKEN`, or `GITHUB_TOKEN`) needs `contents:write` (classic PAT: `repo`), and **Settings → CI/CD → Job token permissions → Allow Git push requests** must be on so the job can move the GitLab tag. Locally: `./scripts/publish-dev-latest.sh --dry-run` prints the notes; without `--dry-run` it publishes using your `gh` login and the `gitlab` remote (GitLab release notes are only updated in CI).
+Setup on the GitLab project: the GitHub token (`GH_TOKEN`, or `GITHUB_TOKEN`) needs `contents:write` (classic PAT: `repo`), and **Settings → CI/CD → Job token permissions → Allow Git push requests** must be on so the job can move the GitLab tag. Locally: `./scripts/publish-dev-latest.sh --dry-run` prints the notes; without `--dry-run` it publishes using your `gh` login and the `origin` remote (GitLab release notes are only updated in CI).
 
 Older clones that installed the retired local pre-push Docker hook can clear it with `./scripts/install-git-hooks.sh`.
 
-**Why GitHub might still show an older “Latest” release:** the badge uses **GitHub Releases**, not tags only. Create the release with `gh` via `release.sh` / `--publish-only` or from the Releases UI.
+**Why GitHub might still show an older “Latest” release:** the badge uses **GitHub Releases**, not tags only. Check the `github-release` job of the tag pipeline (it fails if the mirror never brings the tag to GitHub), or create the release with `CREATE_GH_RELEASE=1 ./scripts/release.sh X.Y.Z --publish-only`.
 
 Environment toggles:
-- `CREATE_GH_RELEASE=1` — after push, run `gh release create` with changelog notes (skipped if the release already exists)
-- `PUBLISH_DOCKER=1` — after push, run `./docker-pushimage.sh` locally (optional if GitLab CI already publishes)
-- `MERGE_RELEASE_TO_MAIN=1` — after the above, merge `dev` into `main` and push (non-interactive; combine with other toggles as needed)
+- `MERGE_RELEASE_TO_MAIN=1` — after push, merge `dev` into `main` and push (non-interactive)
+- `MERGE_TO_MAIN_VIA_MR=1` — open a GitLab merge request `dev` → `main` with `glab` instead of pushing `main` directly
+- `CREATE_GH_RELEASE=1` — fallback: run `gh release create` locally (skipped if the release already exists)
+- `PUBLISH_DOCKER=1` — fallback: run `./docker-pushimage.sh` locally
+- `REMOTE` — remote to push to (default `origin`)
 
 Common options:
 - `./scripts/release.sh --help` to show usage
 - `./scripts/release.sh 1.2.10 --dry-run` to preview actions only
-- `./scripts/release.sh 1.2.10 --publish-only` to run only `gh` + Docker after the tag is on the remote
+- `./scripts/release.sh 1.2.10 --publish-only` to push an existing tag and merge into `main`
 
 Other release helpers (run from repo root):
 

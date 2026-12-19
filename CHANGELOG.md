@@ -12,6 +12,69 @@ _Add entries here during development; rotate into a dated release section when t
 
 ---
 
+## [v1.8.0] (2026-12-19)
+
+### Major Features
+
+- **Sounds for the playful tools** – Spin The Wheel ticks and plays a tune for the winner, the Magic 8-Ball sloshes and chimes (differently for positive, neutral and negative answers), and Dice Roller, Coin Flip, Card Draw and List Shuffler have matching effects. Sounds are on by default; the speaker button in those tools' headers or **Sounds** in the sidebar settings mutes them all, and the choice is remembered. With reduced motion set, only a short result sound plays. The effects are synthesized in the browser (`js/rand_sound.js`), so no audio files are loaded.
+- **About: GitHub link and commit** – The About modal has the same **GitHub** pill button as the dashboard (`github_button()` in `includes/functions.php`), replacing **Live demo**, and a **Commit** row linking to the commit the install runs. Development images now show the version they are based on, e.g. "v1.7.0 (dev)", instead of only "dev". The sidebar and dashboard GitHub links use the repository's current name (`REPO_URL` in `includes/config.php`).
+- **YAML extension in the Docker image** – The image now includes the native PHP `yaml` extension, which About listed as missing.
+- **Dashboard header buttons** – The GitHub button is now a pill with the GitHub logo that matches the header, and a new **About** button next to it opens the same modal as About in the sidebar (`modules/dashboard.php`, `style.css`).
+- **Favicon** – The browser tab now shows the dice mark from the logo: `images/favicon.svg`, with `favicon.ico` (16–48 px) and `images/apple-touch-icon.png` (180 px) as fallbacks, linked in `index.php`.
+- **Release script for a GitLab-only origin** – `scripts/release.sh` pushes the branch and tag only to `origin` (the GitLab project; GitHub is a push mirror) and leaves the GitHub Release and Docker images to GitLab CI. The local `gh release create` and `docker-pushimage.sh` steps no longer prompt and only run with `CREATE_GH_RELEASE=1` / `PUBLISH_DOCKER=1`. `--publish-only` pushes the tag if `origin` lacks it, and a blocked push to `main` opens a GitLab merge request instead of a GitHub pull request (`MERGE_TO_MAIN_VIA_MR=1`). The changelog rotation now writes UTF-8 with LF line endings on Windows too. `scripts/publish-dev-latest.sh` moves the local `dev-latest` tag on `origin`.
+- **Token Calculator** – New tool under Text & Data (`modules/token_calc.php`). Paste a prompt to see characters, words, lines and token counts, plus the input, output and total cost and the share of the context window it fills for current Claude and OpenAI models. Expected output tokens and a number of calls can be entered. OpenAI GPT-5.x counts are exact (tiktoken `o200k_base`); Claude and GPT-6 counts are marked as estimates, since their tokenizers are not published. The result leads with the token count in large type, coloured by size on a log scale, from green (small) to red (around 100,000 tokens), and the result sits under the inputs. The rest (stat tiles, then the cost table grouped by provider, with the cheapest visible model marked) is under a **Details** toggle, open by default. **All / Anthropic / OpenAI** buttons and a **Models** checklist with select all / none filter the table; the filter and the toggle are remembered in `localStorage`.
+- **Token Calculator: Generate** – A **Generate** tab works the other way round: enter a token count (up to 100,000) and a model, and it writes lorem ipsum of that length, optionally starting with "Lorem ipsum dolor sit amet". The result leads with its characters, words and paragraphs, coloured by size like the Count number; the token count is shown below them. GPT-5.x counts are hit exactly; for Claude and GPT-6 the text matches the estimate the Count tab shows. **Count it** sends the text to the Count tab. Count now treats line breaks as `\n` (browsers submit textarea text with `\r\n`, which added a token per paragraph break).
+- **Token Calculator: highlighted tokens** – **Generate** colours each token in the text, up to 20,000 tokens; longer text stays plain to keep the browser fast. For Claude and GPT-6 the highlights are `o200k_base` tokens, and the result says so. The whole text is now shown instead of a scroll box.
+- **Token Calculator: exact DeepSeek, Gemma and Qwen counts** – DeepSeek V4.1 Flash, Gemma 4 26B and Qwen3.8 27B are counted with their official tokenizers, and **Generate** hits the requested count exactly for them. Claude and GPT-6 are still estimates; the model list marks each model as exact or estimate. Counts cover the text only, without BOS, role or chat-template tokens, and the tool now says so. `includes/hf_bpe_encoder.php` does the counting, with data in `includes/data/tokenizers/` built by `scripts/update-tokenizers.php`, so nothing is downloaded at runtime.
+- **Token Calculator: brand icons** – Models now show their maker's logo in colour: in the **Generate** model list, and in the provider rows, filter buttons and **Models** menu of the **Count** results, where the provider rows are also tinted in the brand colour. The model list uses Tom Select with Tabler's theme, loaded on demand; if the CDN can't be reached, the plain list still works. Logos are from Lobe Icons (MIT), in `images/brands/`. Also fixes the provider rows being unreadable in the light theme.
+- **Fix: Token Calculator timeout on long unbroken text** – Text with a long stretch without breaks (60 KB of repeated letters, or a long run of Chinese) hit the 30-second limit and the whole count failed. GPT encodings now use the same faster merging as the other exact models (`includes/bpe_encoder.php`, `includes/tiktoken_bpe_encoder.php`), with unchanged counts. Above 200,000 characters without a break, a count is shown as an estimate.
+- **Help for every tool** – Each tool now has a **?** button in its header that opens a help modal explaining its options, defaults, limits and quirks, often with a worked example. The text for all 49 tools lives in one file, `includes/data/module_help.php`; a tool without an entry gets no button.
+- **Fixes found while writing the tool help**:
+  - **OpenSSL Encryption:** GCM, CCM, OCB, SIV and ChaCha20-Poly1305 now work, with the tag appended to the ciphertext. ECB ciphers no longer error, and ciphers PHP can't drive are no longer offered. An empty key now generates and shows a random key, as the placeholder promised, instead of encrypting with an all-zero key. Decryption needs the key and IV, and a failed decryption shows an error.
+  - **CSR Generator:** Ed25519 CSRs now work. Before, they failed with "Unable to export CSR".
+  - **Regex Tester:** the **Global Match (g)** switch works: off, only the first match is listed and replaced. A bare pattern containing `/` no longer fails.
+  - **Network Tools:**
+    - The Subnet Calculator now gets the CIDR prefix (/20 showed as /21), the address totals and /31–/32 right, and rejects non-contiguous masks.
+    - CIDR to Range handles IPv6 (it crashed on /64) and validates the prefix.
+    - IP → Hex with several IPs no longer prints a literal `<br>`, and **Add line breaks** now works.
+  - **Binary/Hexadecimal:** 0/1 input is read as bits, and Hex → Binary outputs bits, plus the text when it is readable.
+  - **String Tools:** Undo/Redo now step through every version.
+  - **Brainfuck Converter:** **Use as input** now switches the mode radio instead of corrupting it.
+  - **Smaller fixes:**
+    - Odd numbers with negative bounds are now correct.
+    - The ID Generator's preview keeps ULID and NanoID case.
+    - The String Generator's notice names `mt_rand()`.
+    - Markdown line breaks no longer change after the changelog has been opened.
+- **Fix: tools with an unnamed submit button** – Submitting Levenshtein Distance, Diff, the Token Calculator or another tool whose submit button has no `name` sent an empty `action`, which failed with "No handler found for action ''". `js/rand.js` now only adds the clicked button's value when the button has a name.
+- **Clearer request errors** – When a tool's request fails, the result now says "Could not reach the server" (no answer: server down, offline or blocked) or shows the HTTP status, instead of "Error: error" (`submitToolForm()` in `js/rand.js`).
+- **Fix: PHP 8.6 deprecation notices** – Removed the unused `mb_regex_encoding()` call from `includes/config.php`; PHP 8.6 deprecates it and printed a notice on every page and tool result.
+- **Relative times in Recent results** – Dice Roller, Coin Flip, Card Draw and Magic 8-Ball now show when each result was made as "just now", "5 minutes ago" or "yesterday" instead of only the clock time. Hover over or click a time for the full date (`renderResultHistory()` in `js/rand.js`).
+- **Dependency updates** – Tabler 1.8.4, Lucide icons 1.94.0, marked 18.4.2, highlight.js 11.13.0 and `symfony/yaml` 8.2.2.
+
+<details>
+<summary>📋 Detailed Changes (click to expand)</summary>
+
+#### Tool help
+
+- `includes/data/module_help.php`: help HTML per tool, keyed by module name. `module_help_all()` / `module_help_html()` in `includes/functions.php`.
+- `module_help.php`: returns one tool's help (404 when it has none).
+- `index.php`: one shared `#moduleHelpModal`; its `data-help-titles` lists the tools that have help, with their sidebar names.
+- `js/rand.js`: `addModuleHelpButton()` runs when a tool is shown and adds the button to the tool's first `.card-header`, `.calc-header` or `h1`; `loadModuleHelp()` fills the modal and caches the text. Styles in `style.css` (`.has-module-help`, `.module-help-btn`).
+
+#### Token Calculator
+
+- New dependency `yethee/tiktoken` 1.1.1. The `o200k_base` and `cl100k_base` vocab files ship in `includes/data/tiktoken/` (checksums verified by the library), so tokens are counted offline.
+- `includes/tooling_helpers.php`: `llm_token_count()` (cached tiktoken provider) and `llm_token_estimate()` (~4 chars/token fallback when the encoder cannot load).
+- `includes/data/llm_models.php`: models, prices per MTok, context windows, encoding and estimate factor, with an "as of" date shown under the results.
+- `includes/handlers_functional.php`: `handle_token_calc()` (action `token_calc`); input capped by `TOKEN_CALC_MAX_BYTES` in `includes/config.php`.
+- Generate: `lorem_for_tokens()` and `handle_token_generate()` (action `token_generate`) in `includes/handlers_functional.php`, capped by `TOKEN_GEN_MAX_TOKENS` in `includes/config.php`. Whole sentences are added while they fit, then a last sentence is filled word by word; tokens only merge where a `.` meets the next piece (`.\n\n` is one token), so each piece is measured after a `.`. The module gets Count / Generate subnav pills (`modules/token_calc.php`).
+- Colours: `size_scale_color()` in `includes/functions.php` (green → red on a log scale); `TOKEN_CALC_SCALES` / `token_calc_number_style()` in `includes/handlers_functional.php` set the range per kind of number (100–100,000 tokens, 400–400,000 characters, 75–75,000 words, 1–1,000 paragraphs).
+- `js/rand.js`: `initTokenCalcResult()` runs from `showData()`; the hidden model ids are stored in `rand.tokenCalcHidden` (so models added later show by default) and the open state of the details in `rand.tokenCalcDetailsOpen`. Styles: `.token-calc-*` in `style.css`.
+
+</details>
+
+---
+
 ## [v1.7.0] (2026-12-10)
 
 ### Major Features

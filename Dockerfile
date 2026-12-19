@@ -15,15 +15,31 @@ RUN printf '%s\n' '#!/bin/sh' 'echo "php-rand ${PHP_RAND_VERSION:-unknown}"' 'ex
 # Do not use docker-php-ext-install opcache (it fails).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libzip-dev libicu-dev libonig-dev libpng-dev libjpeg-dev libfreetype6-dev libxml2-dev libgmp-dev git unzip \
+        libzip-dev libicu-dev libonig-dev libpng-dev libjpeg-dev libfreetype6-dev libxml2-dev libgmp-dev libyaml-dev git unzip \
         curl \
         openssh-client \
         shellcheck \
         python3 \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo pdo_mysql mysqli intl zip gd gmp mbstring \
+    && docker-php-ext-install -j4 pdo pdo_mysql mysqli intl zip gd gmp mbstring \
     && a2enmod rewrite headers expires \
     && rm -rf /var/lib/apt/lists/*
+
+# Native YAML extension, built from the PECL release (the PHP 8.6 image has no pecl command).
+# 2.3.0 still uses zval_dtor(), an alias PHP 8.6 removed; drop the CPPFLAGS define once a newer
+# release fixes it (https://github.com/php/pecl-file_formats-yaml/issues/111).
+ARG YAML_EXT_VERSION=2.3.0
+ARG YAML_EXT_SHA256=bc8404807a3a4dc896b310af21a7f8063aa238424ff77f27eb6ffa88b5874b8a
+RUN curl -fsSL -o /tmp/yaml.tgz "https://pecl.php.net/get/yaml-${YAML_EXT_VERSION}.tgz" \
+    && echo "${YAML_EXT_SHA256}  /tmp/yaml.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/yaml.tgz -C /tmp \
+    && cd "/tmp/yaml-${YAML_EXT_VERSION}" \
+    && phpize \
+    && ./configure CPPFLAGS="-Dzval_dtor=zval_ptr_dtor_nogc" \
+    && make -j4 \
+    && make install \
+    && docker-php-ext-enable yaml \
+    && rm -rf /tmp/yaml*
 
 # Set recommended PHP settings (tune as necessary)
 RUN { \
@@ -35,6 +51,11 @@ RUN { \
         echo "opcache.validate_timestamps=1"; \
         echo "opcache.max_accelerated_files=20000"; \
     } > /usr/local/etc/php/conf.d/custom.ini
+
+# Commit shown in the About modal (--build-arg PHP_RAND_COMMIT=<sha>). Kept below the
+# install layers so a new commit does not invalidate their cache.
+ARG PHP_RAND_COMMIT=
+ENV PHP_RAND_COMMIT=${PHP_RAND_COMMIT}
 
 COPY . /var/www/html
 RUN chown -R www-data:www-data /var/www/html
