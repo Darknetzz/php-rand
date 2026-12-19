@@ -305,7 +305,6 @@ function getAboutInfo(): array
     }
 
     return [
-        'demo_url' => DEMO_URL,
         'repo_url' => REPO_URL,
         'php_rand_version' => getPhpRandVersionLabel(),
         'commit' => getPhpRandCommit(),

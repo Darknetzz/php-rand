@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
-- **About: GitHub link and commit** – The About modal has a **GitHub** button and a **Commit** row linking to the commit the install runs. Development images now show the version they are based on, e.g. "v1.7.0 (dev)", instead of only "dev". The sidebar and dashboard GitHub links use the repository's current name (`REPO_URL` in `includes/config.php`).
+- **About: GitHub link and commit** – The About modal has the same **GitHub** pill button as the dashboard (`github_button()` in `includes/functions.php`), replacing **Live demo**, and a **Commit** row linking to the commit the install runs. Development images now show the version they are based on, e.g. "v1.7.0 (dev)", instead of only "dev". The sidebar and dashboard GitHub links use the repository's current name (`REPO_URL` in `includes/config.php`).
 - **YAML extension in the Docker image** – The image now includes the native PHP `yaml` extension, which About listed as missing.
 - **Dashboard header buttons** – The GitHub button is now a pill with the GitHub logo that matches the header, and a new **About** button next to it opens the same modal as About in the sidebar (`modules/dashboard.php`, `style.css`).
 - **Favicon** – The browser tab now shows the dice mark from the logo: `images/favicon.svg`, with `favicon.ico` (16–48 px) and `images/apple-touch-icon.png` (180 px) as fallbacks, linked in `index.php`.

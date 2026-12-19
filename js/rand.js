@@ -4397,18 +4397,6 @@ $(document).ready(function() {
         }
 
         var html = "";
-        var links = [
-            [data.demo_url, "primary", "icon-external-link", "Live demo"],
-            [data.repo_url, "secondary", "icon-git-fork", "GitHub"]
-        ].filter(function(link) { return link[0]; });
-        if (links.length) {
-            html += '<p class="mb-3">';
-            links.forEach(function(link) {
-                html += '<a class="btn ' + btnClass(link[1]) + ' btn-sm me-2" href="' + escapeHtml(link[0]) + '" target="_blank" rel="noopener noreferrer">';
-                html += '<i class="' + link[2] + ' me-1" aria-hidden="true"></i>' + link[3] + '</a>';
-            });
-            html += '</p>';
-        }
         html += '<div class="about-info-summary mb-4">';
         html += '<dl class="row about-info-dl mb-0">';
         rows.forEach(function(row) {

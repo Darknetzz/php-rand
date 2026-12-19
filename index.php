@@ -71,6 +71,7 @@ include_once("modules/dashboard.php");
                     </ul>
                     <div class="tab-content p-3 about-modal-tab-content" id="aboutModalTabContent">
                         <div class="tab-pane fade show active" id="aboutTabPane" role="tabpanel" aria-labelledby="aboutTabBtn" tabindex="0">
+                            <p class="mb-3"><?= github_button() ?></p>
                             <div id="aboutInfoPanel">
                                 <div class="tool-loading">
                                     <div class="spinner-border text-primary tool-loading-spinner" role="status">

@@ -1565,6 +1565,33 @@ th.tablehead,
 .pwstrength-label[data-score="3"] { color: #74b816; }
 .pwstrength-label[data-score="4"] { color: #2fb344; }
 
+/* Pill button: dashboard header, About modal (github_button() in includes/functions.php). */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--tblr-border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  background: var(--tblr-bg-surface, rgba(255, 255, 255, 0.03));
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  transition: background 0.15s, border-color 0.15s;
+}
+.pill-btn:hover,
+.pill-btn:focus-visible {
+  border-color: rgba(66, 153, 225, 0.6);
+  background: rgba(66, 153, 225, 0.15);
+  color: inherit;
+  text-decoration: none;
+}
+.pill-btn:focus-visible {
+  outline: 2px solid #4299e1;
+  outline-offset: 2px;
+}
+
 /* Dashboard (modules/dashboard.php): tool launcher. --dash-accent is set per category. */
 .dash {
   --dash-accent: var(--tblr-primary, #206bc4);
@@ -1620,31 +1647,6 @@ th.tablehead,
 .dash-hero-actions {
   display: flex;
   gap: 0.5rem;
-}
-.dash-hero-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--dash-border);
-  border-radius: 999px;
-  background: var(--dash-surface);
-  color: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25;
-  transition: background 0.15s, border-color 0.15s;
-}
-.dash-hero-btn:hover,
-.dash-hero-btn:focus-visible {
-  border-color: rgba(66, 153, 225, 0.6);
-  background: rgba(66, 153, 225, 0.15);
-  color: inherit;
-  text-decoration: none;
-}
-.dash-hero-btn:focus-visible {
-  outline: 2px solid #4299e1;
-  outline-offset: 2px;
 }
 
 .dash-whatsnew {
