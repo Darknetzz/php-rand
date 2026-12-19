@@ -1843,6 +1843,20 @@ function handle_token_generate(array $req): string {
         . '<div class="token-calc-hero-label">' . $label . '</div></div>';
     $paragraphs = count(preg_split('/\n\s*\n/', trim($res['text'])) ?: []);
 
+    $bodyHtml = null;
+    $note = '';
+    if (!$fallback && $res['tokens'] > TOKEN_GEN_MAX_HIGHLIGHT) {
+        $note = 'Tokens are highlighted up to ' . number_format(TOKEN_GEN_MAX_HIGHLIGHT) . ' tokens; longer text is shown plain.';
+    } elseif (!$fallback && ($tokens = llm_token_strings($res['text'], $model['encoding'])) !== null) {
+        $bodyHtml = '';
+        foreach ($tokens as $i => $token) {
+            $bodyHtml .= '<i class="t' . $i % 4 . '">' . $h($token) . '</i>';
+        }
+        $note = $model['exact']
+            ? 'Each highlight is one token.'
+            : 'Each highlight is one ' . $h($model['encoding']) . ' token (' . number_format(count($tokens)) . ' in all). The tokenizer for ' . $h($model['label']) . ' is not published, so its own tokens will differ.';
+    }
+
     return '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
         . '<div class="token-gen-stats">'
@@ -1851,9 +1865,10 @@ function handle_token_generate(array $req): string {
         . $stat($paragraphs, 'paragraphs', $paragraphs === 1 ? 'paragraph' : 'paragraphs')
         . '</div>'
         . '<div class="token-calc-hero-sub text-muted">' . $sub . '</div>'
+        . ($note === '' ? '' : '<div class="token-calc-hero-sub text-muted">' . $note . '</div>')
         . '</div>'
         . '<div class="token-gen-output">' . copyableOutput($res['text'], '', null,
-            '<button type="button" class="btn btn-sm btn-outline-secondary token-gen-count" title="Count this text in the Count tab">' . icon('calculator') . ' Count it</button>') . '</div>'
+            '<button type="button" class="btn btn-sm btn-outline-secondary token-gen-count" title="Count this text in the Count tab">' . icon('calculator') . ' Count it</button>', $bodyHtml) . '</div>'
         . '</div>';
 }
 

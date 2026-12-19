@@ -21,7 +21,7 @@ abstract class BpeEncoder implements \Yethee\Tiktoken\Encoder {
     /** Longest unbroken piece to merge; more would need too much memory and time for a request. */
     private const MAX_PIECE_SYMBOLS = 200_000;
 
-    /** @var array<string,list<int>> */
+    /** @var array<string,array<int,int>> */
     private array $cache = [];
 
     public function __construct(private string $encoding) {
@@ -62,7 +62,31 @@ abstract class BpeEncoder implements \Yethee\Tiktoken\Encoder {
         return $count;
     }
 
-    /** @return list<int> */
+    /**
+     * The text of each token, in order. Joined they give the text back, unless the encoding
+     * normalizes it first. A token can be part of a UTF-8 character.
+     *
+     * @return list<string>
+     */
+    public function tokenStrings(string $text): array {
+        $strings = [];
+        foreach ($this->split($text) as $piece) {
+            $starts = array_keys($this->encodePiece($piece));
+            $symbols = $this->symbolStrings($piece);
+            foreach ($starts as $i => $start) {
+                $length = ($starts[$i + 1] ?? count($symbols)) - $start;
+                $strings[] = implode('', array_slice($symbols, $start, $length));
+            }
+        }
+        return $strings;
+    }
+
+    /** The text of each of symbols(). @return list<string> */
+    protected function symbolStrings(string $piece): array {
+        return str_split($piece);
+    }
+
+    /** Token ids keyed by the index of the symbol they start at. @return array<int,int> */
     protected function encodePiece(string $piece): array {
         $ids = $this->cache[$piece] ?? null;
         if ($ids === null) {
@@ -86,7 +110,7 @@ abstract class BpeEncoder implements \Yethee\Tiktoken\Encoder {
      * Merge the lowest-ranked pair, leftmost first, until none is left. Pairs wait in a heap and
      * the symbols form a linked list, so long unbroken text stays O(n log n).
      *
-     * @return list<int>
+     * @return array<int,int> keyed like encodePiece()
      */
     private function merge(string $piece): array {
         $length = $this->symbolCount($piece);
@@ -137,11 +161,12 @@ abstract class BpeEncoder implements \Yethee\Tiktoken\Encoder {
                 }
             }
         }
-        return array_values(array_filter($ids, static fn(int $id): bool => $id >= 0));
+        return array_filter($ids, static fn(int $id): bool => $id >= 0);
     }
 
-    /** The same merge order as merge(), for short pieces. @param list<int> $ids @return list<int> */
+    /** The same merge order as merge(), for short pieces. @param list<int> $ids @return array<int,int> */
     private function mergeByScan(array $ids): array {
+        $starts = array_keys($ids);
         while (($last = count($ids) - 1) > 0) {
             $best = PHP_INT_MAX;
             $at = 0;
@@ -157,7 +182,8 @@ abstract class BpeEncoder implements \Yethee\Tiktoken\Encoder {
             }
             $ids[$at] = $best & self::ID_MASK;
             array_splice($ids, $at + 1, 1);
+            array_splice($starts, $at + 1, 1);
         }
-        return $ids;
+        return array_combine($starts, $ids);
     }
 }

@@ -2490,7 +2490,7 @@ function joinNumGenResults(array $results, string $separator): string {
  * @param string|null $extraActionsHtml Optional HTML (e.g. download link) appended after Copy, before Use as input.
  * @return string HTML for the copyable output.
  */
-function copyableOutput($content, $label = "", $useAsInput = null, ?string $extraActionsHtml = null) {
+function copyableOutput($content, $label = "", $useAsInput = null, ?string $extraActionsHtml = null, ?string $bodyHtml = null) {
   $uniqueId = "copy_" . uniqid();
   $html = "";
   
@@ -2500,7 +2500,7 @@ function copyableOutput($content, $label = "", $useAsInput = null, ?string $extr
   
   $html .= "<div class='copyable-content'>";
   $html .= "  <div class='copyable-body' id='$uniqueId'>";
-  $html .= htmlspecialchars($content ?? '');
+  $html .= $bodyHtml ?? htmlspecialchars($content ?? '');
   $html .= "  </div>";
   $html .= "  <div class='copyable-actions'>";
   $html .= "  <button type='button' class='btn btn-sm " . btnClass('light') . "' onclick=\"copyToClipboard('$uniqueId', this)\" style='white-space: nowrap; border: 1px solid #e9ecef;'>";

@@ -716,14 +716,30 @@ const LLM_TOKEN_SCOPE_NOTE = 'Counts are for the text only: BOS, role and chat-t
 const LLM_HF_ENCODINGS = ['deepseek_v4', 'gemma4', 'qwen3'];
 
 /**
- * Count tokens with a tiktoken encoding (o200k_base, cl100k_base, ...) or one of LLM_HF_ENCODINGS.
- * Only the text is counted: no BOS or chat-template tokens, and special tokens in it are plain text.
+ * Encoder for a tiktoken encoding (o200k_base, cl100k_base, ...) or one of LLM_HF_ENCODINGS.
  * Vocab files are shipped in includes/data/ so nothing is downloaded at runtime; each encoding is
- * loaded the first time it is used.
+ * loaded the first time it is used. Throws if it cannot be loaded.
+ */
+function llm_encoder(string $encoding): BpeEncoder {
+    static $encoders = [];
+    if (!isset($encoders[$encoding])) {
+        if (in_array($encoding, LLM_HF_ENCODINGS, true)) {
+            require_once __DIR__ . '/hf_bpe_encoder.php';
+            $encoders[$encoding] = new HfBpeEncoder($encoding, __DIR__ . '/data/tokenizers');
+        } else {
+            require_once __DIR__ . '/tiktoken_bpe_encoder.php';
+            $encoders[$encoding] = new TiktokenBpeEncoder($encoding, __DIR__ . '/data/tiktoken');
+        }
+    }
+    return $encoders[$encoding];
+}
+
+/**
+ * Count tokens with llm_encoder().
+ * Only the text is counted: no BOS or chat-template tokens, and special tokens in it are plain text.
  * Returns null if the encoder cannot be loaded or cannot handle the text.
  */
 function llm_token_count(string $text, string $encoding): ?int {
-    static $encoders = [];
     static $cache = [];
     if ($text === '') {
         return 0;
@@ -733,20 +749,27 @@ function llm_token_count(string $text, string $encoding): ?int {
         return $cache[$key];
     }
     try {
-        if (!isset($encoders[$encoding])) {
-            if (in_array($encoding, LLM_HF_ENCODINGS, true)) {
-                require_once __DIR__ . '/hf_bpe_encoder.php';
-                $encoders[$encoding] = new HfBpeEncoder($encoding, __DIR__ . '/data/tokenizers');
-            } else {
-                require_once __DIR__ . '/tiktoken_bpe_encoder.php';
-                $encoders[$encoding] = new TiktokenBpeEncoder($encoding, __DIR__ . '/data/tiktoken');
-            }
-        }
-        return $cache[$key] = $encoders[$encoding]->countTokens($text);
+        return $cache[$key] = llm_encoder($encoding)->countTokens($text);
     } catch (\Throwable $e) {
         error_log('llm_token_count(' . $encoding . '): ' . $e->getMessage());
         return null;
     }
+}
+
+/**
+ * Split text into the text of each token. Returns null if the encoder cannot be loaded, or if the
+ * tokens don't join back to exactly this text.
+ *
+ * @return list<string>|null
+ */
+function llm_token_strings(string $text, string $encoding): ?array {
+    try {
+        $strings = llm_encoder($encoding)->tokenStrings($text);
+    } catch (\Throwable $e) {
+        error_log('llm_token_strings(' . $encoding . '): ' . $e->getMessage());
+        return null;
+    }
+    return implode('', $strings) === $text ? $strings : null;
 }
 
 /** Rough fallback when no encoder is available: ~4 characters per token. */

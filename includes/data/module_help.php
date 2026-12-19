@@ -46,6 +46,7 @@ return [
 <ul>
     <li>GPT-5.x, DeepSeek, Gemma and Qwen: the text is exactly that many tokens.</li>
     <li>Claude and GPT-6: the text is sized so the Count tab shows the same &asymp; number for that model. It is still an estimate of what the real tokenizer would count.</li>
+    <li>Each token in the text is highlighted, up to 20,000 tokens; longer text is shown plain. For Claude and GPT-6 the highlights are <code>o200k_base</code> tokens, so there are fewer or more of them than the number you asked for.</li>
     <li><strong>Count it</strong> sends the text to the Count tab, to compare costs or check the count.</li>
 </ul>
 <p class="text-muted small mb-0">Costs use standard list prices (open-weight models: their maker's own API, DeepSeek off-peak) and leave out prompt caching, batch discounts and OpenAI's higher rates above 272K input tokens, so real bills can be lower or higher.</p>

@@ -127,6 +127,23 @@ final class HfBpeEncoder extends BpeEncoder {
         return $ids;
     }
 
+    protected function symbolStrings(string $piece): array {
+        if ($this->chars === []) {
+            return str_split($piece);
+        }
+        $strings = [];
+        foreach (mb_str_split($piece, 1, 'UTF-8') as $char) {
+            if ($char === '▁') {
+                $strings[] = ' ';
+            } elseif (isset($this->chars[$char])) {
+                $strings[] = $char;
+            } else {
+                array_push($strings, ...str_split($char));
+            }
+        }
+        return $strings;
+    }
+
     protected function pair(int $left, int $right): ?int {
         return $this->merges[$left % $this->shardCount][self::pairKey($left, $right)] ?? null;
     }

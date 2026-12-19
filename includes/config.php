@@ -53,6 +53,8 @@ define("LEVENSHTEIN_MAX_CHARS", 1000);
 define("TOKEN_CALC_MAX_BYTES", 2000000);
 # Token calculator, Generate mode: max target tokens
 define("TOKEN_GEN_MAX_TOKENS", 100000);
+// Above this many tokens the generated text is not highlighted (one element per token is slow to render)
+define("TOKEN_GEN_MAX_HIGHLIGHT", 20000);
 
 # Encoding
 ini_set('default_charset', 'UTF-8');
