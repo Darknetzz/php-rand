@@ -709,13 +709,22 @@ function relative_time_format_instant(DateTimeImmutable $dt): array {
     ];
 }
 
+/** What every count in the Token Calculator covers. */
+const LLM_TOKEN_SCOPE_NOTE = 'Counts are for the text only: BOS, role and chat-template tokens are not included, and special tokens written in the text count as ordinary text.';
+
+/** Encodings counted by HfBpeEncoder instead of tiktoken (data in includes/data/tokenizers/). */
+const LLM_HF_ENCODINGS = ['deepseek_v4', 'gemma4', 'qwen3'];
+
 /**
- * Count tokens with a tiktoken encoding (o200k_base, cl100k_base, ...).
- * Vocab files are shipped in includes/data/tiktoken/ so nothing is downloaded at runtime.
- * Returns null if the encoder cannot be loaded.
+ * Count tokens with a tiktoken encoding (o200k_base, cl100k_base, ...) or one of LLM_HF_ENCODINGS.
+ * Only the text is counted: no BOS or chat-template tokens, and special tokens in it are plain text.
+ * Vocab files are shipped in includes/data/ so nothing is downloaded at runtime; each encoding is
+ * loaded the first time it is used.
+ * Returns null if the encoder cannot be loaded or cannot handle the text.
  */
 function llm_token_count(string $text, string $encoding): ?int {
     static $provider = null;
+    static $hfEncoders = [];
     static $cache = [];
     if ($text === '') {
         return 0;
@@ -725,6 +734,11 @@ function llm_token_count(string $text, string $encoding): ?int {
         return $cache[$key];
     }
     try {
+        if (in_array($encoding, LLM_HF_ENCODINGS, true)) {
+            require_once __DIR__ . '/hf_bpe_encoder.php';
+            $hfEncoders[$encoding] ??= new HfBpeEncoder($encoding, __DIR__ . '/data/tokenizers');
+            return $cache[$key] = $hfEncoders[$encoding]->countTokens($text);
+        }
         if ($provider === null) {
             $provider = new \Yethee\Tiktoken\EncoderProvider();
             $provider->setVocabCache(__DIR__ . '/data/tiktoken');

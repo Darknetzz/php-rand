@@ -9,7 +9,7 @@ return [
 <h3 class="h5">Result</h3>
 <p>The big number is the <code>o200k_base</code> token count, with a Claude estimate below it. Its colour goes from green to red as the text grows (red is around 100,000 tokens). <strong>Details</strong> (open by default) has all counts and the cost and context per model.</p>
 <ul>
-    <li><strong>All</strong>, <strong>Anthropic</strong> and <strong>OpenAI</strong> show only those models; <strong>Models</strong> picks single models, with <strong>Select all</strong> / <strong>Select none</strong>.</li>
+    <li><strong>All</strong> and the provider buttons (<strong>Anthropic</strong>, <strong>OpenAI</strong>, <strong>DeepSeek</strong>, <strong>Google</strong>, <strong>Qwen</strong>) show only those models; <strong>Models</strong> picks single models, with <strong>Select all</strong> / <strong>Select none</strong>.</li>
     <li>The cheapest model among those shown is marked. Your selection and whether Details is open are remembered in this browser.</li>
 </ul>
 <h3 class="h5 mt-4">Expected output tokens</h3>
@@ -33,16 +33,22 @@ return [
     <li>Total: <strong>$1.80</strong></li>
 </ul>
 <h3 class="h5 mt-4">Exact and estimated counts</h3>
-<p>OpenAI GPT-5.x counts are exact (tiktoken <code>o200k_base</code>). Counts marked &asymp; are estimates: Claude has no public offline tokenizer, and the GPT-6 encoding is not published.</p>
+<p>These counts are exact, made with the model's real tokenizer:</p>
+<ul>
+    <li><strong>OpenAI GPT-5.x</strong>: tiktoken <code>o200k_base</code>.</li>
+    <li><strong>DeepSeek V4.1 Flash</strong>, <strong>Gemma 4 26B</strong> and <strong>Qwen3.8 27B</strong>: the <code>tokenizer.json</code> published with each model.</li>
+</ul>
+<p>Counts marked &asymp; are estimates: Claude has no public offline tokenizer, and the GPT-6 encoding is not published. An exact model also shows &asymp; if the text has a stretch of more than 200,000 characters without a break, which is too long to tokenize.</p>
+<p>Every count is for the text only. BOS, role and chat-template tokens are not included, so a real chat request is slightly larger. Special tokens written in the text, such as <code>&lt;|im_end|&gt;</code>, count as ordinary text.</p>
 <p>Line breaks are counted as <code>\n</code>, the way a prompt is usually sent, although the browser submits them as <code>\r\n</code>.</p>
 <h3 class="h5 mt-4">Generate</h3>
 <p>The <strong>Generate</strong> tab works the other way round: enter a number of tokens and pick a model, and it writes lorem ipsum of that length (up to 100,000 tokens). The result shows how many characters, words and paragraphs that is, coloured by size the same way.</p>
 <ul>
-    <li>GPT-5.x: the text is exactly that many tokens.</li>
+    <li>GPT-5.x, DeepSeek, Gemma and Qwen: the text is exactly that many tokens.</li>
     <li>Claude and GPT-6: the text is sized so the Count tab shows the same &asymp; number for that model. It is still an estimate of what the real tokenizer would count.</li>
     <li><strong>Count it</strong> sends the text to the Count tab, to compare costs or check the count.</li>
 </ul>
-<p class="text-muted small mb-0">Costs use standard list prices and leave out prompt caching, batch discounts and OpenAI's higher rates above 272K input tokens, so real bills can be lower or higher.</p>
+<p class="text-muted small mb-0">Costs use standard list prices (open-weight models: their maker's own API, DeepSeek off-peak) and leave out prompt caching, batch discounts and OpenAI's higher rates above 272K input tokens, so real bills can be lower or higher.</p>
 HTML,
     'gen_number' => <<<'HTML'
 <h3 class="h5">Range by</h3>

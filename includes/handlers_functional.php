@@ -1581,7 +1581,7 @@ function token_calc_number_style(int $value, string $kind): string {
 }
 
 /**
- * Token calculator: token counts (tiktoken), cost estimates and context-window usage per LLM.
+ * Token calculator: token counts (llm_token_count), cost estimates and context-window usage per LLM.
  * Model list and prices: includes/data/llm_models.php
  */
 function handle_token_calc(array $req): string {
@@ -1604,12 +1604,12 @@ function handle_token_calc(array $req): string {
     $money = fn(float $v) => '$' . ($v > 0 && $v < 0.01 ? number_format($v, 6) : number_format($v, 4));
 
     $counts = [];
-    $fallback = false;
-    foreach (['o200k_base', 'cl100k_base'] as $enc) {
+    $fallback = []; // encodings whose tokenizer could not be used
+    foreach (array_unique(['o200k_base', 'cl100k_base', ...array_column($data['models'], 'encoding')]) as $enc) {
         $counts[$enc] = llm_token_count($text, $enc);
         if ($counts[$enc] === null) {
             $counts[$enc] = llm_token_estimate($text);
-            $fallback = true;
+            $fallback[$enc] = true;
         }
     }
 
@@ -1638,7 +1638,7 @@ function handle_token_calc(array $req): string {
     $heroId = 'tc_' . uniqid();
     $body = '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
-        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number"' . token_calc_number_style($headline, 'tokens') . '>' . ($fallback ? '≈ ' : '') . number_format($headline) . '</span>'
+        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number"' . token_calc_number_style($headline, 'tokens') . '>' . (isset($fallback['o200k_base']) ? '≈ ' : '') . number_format($headline) . '</span>'
         . '<span class="d-none" id="' . $heroId . '">' . $headline . '</span>'
         . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy token count" onclick="copyToClipboard(\'' . $heroId . '\', this)"><i class="icon-copy"></i></button></div>'
         . '<div class="token-calc-hero-label">tokens <span class="text-muted">(o200k_base)</span></div>'
@@ -1679,9 +1679,8 @@ function handle_token_calc(array $req): string {
     foreach ($groups as $provider => $models) {
         $rows .= '<tr class="table-group-header" data-provider="' . $h($provider) . '"><th colspan="6">' . $h($provider) . '</th></tr>';
         foreach ($models as $m) {
-            $base = $counts[$m['encoding']] ?? $counts['o200k_base'];
-            $tokens = (int) round($base * $m['factor']);
-            $exact = $m['exact'] && !$fallback;
+            $tokens = (int) round($counts[$m['encoding']] * $m['factor']);
+            $exact = $m['exact'] && !isset($fallback[$m['encoding']]);
             $inCost = $tokens * $calls * $m['in'] / 1_000_000;
             $outCost = $outTokens * $calls * $m['out'] / 1_000_000;
             $total = $inCost + $outCost;
@@ -1707,17 +1706,17 @@ function handle_token_calc(array $req): string {
     $body .= '<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 small token-calc-table">'
         . '<thead><tr><th>Model</th><th class="text-end">Input tok</th><th class="text-end">Input</th><th class="text-end">Output (' . number_format($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>';
-    $notes = '≈ = estimate. Claude has no public offline tokenizer, and the GPT-6 encoding is not published, so those counts are derived from o200k_base. '
+    $notes = LLM_TOKEN_SCOPE_NOTE . ' ≈ = estimate. Claude has no public offline tokenizer, and the GPT-6 encoding is not published, so those counts are derived from o200k_base. '
         . 'Prices are standard-tier list prices as of ' . $data['as_of'] . ' and exclude caching, batch and long-context rates.';
-    if ($fallback) {
-        $notes = 'Tokenizer unavailable: all counts are rough estimates (~4 chars/token). ' . $notes;
+    if ($fallback !== []) {
+        $notes = 'Could not run the tokenizer for ' . implode(', ', array_keys($fallback)) . ' (missing, or the text has a very long stretch without breaks): those counts are rough estimates (~4 chars/token). ' . $notes;
     }
     $body .= '<p class="text-muted small mt-2 mb-0">' . $h($notes) . '</p>';
     return $body . '</details></div>';
 }
 
 /**
- * Lorem ipsum of exactly $target tokens in a tiktoken encoding: whole sentences while they
+ * Lorem ipsum of exactly $target tokens in an encoding: whole sentences while they
  * fit, then a last sentence filled word by word. Tokens only merge where a "." meets the
  * next piece (".\n\n" is one token), so each piece is measured after a ".".
  * Without a tokenizer it falls back to ~4 characters per token.
@@ -1835,7 +1834,7 @@ function handle_token_generate(array $req): string {
     if ($fallback) {
         $sub .= ' · tokenizer unavailable, sized at ~4 characters per token';
     } elseif ($model['exact']) {
-        $sub .= ' · exact (' . $h($model['encoding']) . ')';
+        $sub .= ($res['exact'] ? ' · exact (' : ' · closest match (') . $h($model['encoding']) . '), text only';
     } else {
         $sub .= ' · estimate: ' . number_format($res['tokens']) . ' in ' . $h($model['encoding']) . ' × ' . $h($model['factor']) . ', as Count shows it';
     }
