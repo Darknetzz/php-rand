@@ -4346,6 +4346,9 @@ $(document).ready(function() {
             ["Operating system", data.os]
         ];
 
+        if (data.commit) {
+            rows.splice(1, 0, ["Commit", '<a href="' + escapeHtml(data.repo_url + "/commit/" + data.commit) + '" target="_blank" rel="noopener noreferrer" title="' + escapeHtml(data.commit) + '"><code>' + escapeHtml(data.commit.slice(0, 7)) + "</code></a>"]);
+        }
         if (data.docker_image_version) {
             rows.push(["Docker image label", data.docker_image_version]);
         }
@@ -4354,9 +4357,17 @@ $(document).ready(function() {
         }
 
         var html = "";
-        if (data.demo_url) {
-            html += '<p class="mb-3"><a class="btn ' + btnClass('primary') + ' btn-sm" href="' + escapeHtml(data.demo_url) + '" target="_blank" rel="noopener noreferrer">';
-            html += '<i class="icon-external-link me-1" aria-hidden="true"></i>Live demo</a></p>';
+        var links = [
+            [data.demo_url, "primary", "icon-external-link", "Live demo"],
+            [data.repo_url, "secondary", "icon-git-fork", "GitHub"]
+        ].filter(function(link) { return link[0]; });
+        if (links.length) {
+            html += '<p class="mb-3">';
+            links.forEach(function(link) {
+                html += '<a class="btn ' + btnClass(link[1]) + ' btn-sm me-2" href="' + escapeHtml(link[0]) + '" target="_blank" rel="noopener noreferrer">';
+                html += '<i class="' + link[2] + ' me-1" aria-hidden="true"></i>' + link[3] + '</a>';
+            });
+            html += '</p>';
         }
         html += '<div class="about-info-summary mb-4">';
         html += '<dl class="row about-info-dl mb-0">';

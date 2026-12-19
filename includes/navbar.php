@@ -397,7 +397,7 @@ $navHTML .= '
           </div>
         </div>
       </div>
-      <a class="rand-nav-link" target="_blank" rel="noopener noreferrer" href="https://github.com/Darknetzz/phprand">' . icon('git-fork') . '<span>GitHub</span></a>
+      <a class="rand-nav-link" target="_blank" rel="noopener noreferrer" href="' . REPO_URL . '">' . icon('git-fork') . '<span>GitHub</span></a>
       <a class="rand-nav-link" href="javascript:void(0);" data-bs-toggle="modal" data-bs-target="#aboutModal" id="navAbout">' . icon('info') . '<span>About</span></a>
     </div>
   </div>

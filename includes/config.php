@@ -10,6 +10,7 @@ define("APP_ROOT", dirname(__FILE__, 2));
 define("SITE_TITLE", "RAND");
 define("SITE_BASE_URL", $_SERVER["REQUEST_SCHEME"] . "://" . $_SERVER["HTTP_HOST"]);
 define("DEMO_URL", "https://rand.demo.roste.org/");
+define("REPO_URL", "https://github.com/Darknetzz/php-rand");
 
 # UI
 // Action button style: false = filled (btn-primary), true = outline (btn-outline-primary).

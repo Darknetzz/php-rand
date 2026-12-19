@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
+- **About: GitHub link and commit** – The About modal has a **GitHub** button and a **Commit** row linking to the commit the install runs. Development images now show the version they are based on, e.g. "v1.7.0 (dev)", instead of only "dev". The sidebar and dashboard GitHub links use the repository's current name (`REPO_URL` in `includes/config.php`).
+- **YAML extension in the Docker image** – The image now includes the native PHP `yaml` extension, which About listed as missing.
 - **Dashboard header buttons** – The GitHub button is now a pill with the GitHub logo that matches the header, and a new **About** button next to it opens the same modal as About in the sidebar (`modules/dashboard.php`, `style.css`).
 - **Favicon** – The browser tab now shows the dice mark from the logo: `images/favicon.svg`, with `favicon.ico` (16–48 px) and `images/apple-touch-icon.png` (180 px) as fallbacks, linked in `index.php`.
 - **Release script for a GitLab-only origin** – `scripts/release.sh` pushes the branch and tag only to `origin` (the GitLab project; GitHub is a push mirror) and leaves the GitHub Release and Docker images to GitLab CI. The local `gh release create` and `docker-pushimage.sh` steps no longer prompt and only run with `CREATE_GH_RELEASE=1` / `PUBLISH_DOCKER=1`. `--publish-only` pushes the tag if `origin` lacks it, and a blocked push to `main` opens a GitLab merge request instead of a GitHub pull request (`MERGE_TO_MAIN_VIA_MR=1`). The changelog rotation now writes UTF-8 with LF line endings on Windows too. `scripts/publish-dev-latest.sh` moves the local `dev-latest` tag on `origin`.

@@ -15,13 +15,16 @@ RUN printf '%s\n' '#!/bin/sh' 'echo "php-rand ${PHP_RAND_VERSION:-unknown}"' 'ex
 # Do not use docker-php-ext-install opcache (it fails).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libzip-dev libicu-dev libonig-dev libpng-dev libjpeg-dev libfreetype6-dev libxml2-dev libgmp-dev git unzip \
+        libzip-dev libicu-dev libonig-dev libpng-dev libjpeg-dev libfreetype6-dev libxml2-dev libgmp-dev libyaml-dev git unzip \
         curl \
         openssh-client \
         shellcheck \
         python3 \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo pdo_mysql mysqli intl zip gd gmp mbstring \
+    && pecl install yaml-2.3.0 \
+    && docker-php-ext-enable yaml \
+    && rm -rf /tmp/pear \
     && a2enmod rewrite headers expires \
     && rm -rf /var/lib/apt/lists/*
 
@@ -35,6 +38,11 @@ RUN { \
         echo "opcache.validate_timestamps=1"; \
         echo "opcache.max_accelerated_files=20000"; \
     } > /usr/local/etc/php/conf.d/custom.ini
+
+# Commit shown in the About modal (--build-arg PHP_RAND_COMMIT=<sha>). Kept below the
+# install layers so a new commit does not invalidate their cache.
+ARG PHP_RAND_COMMIT=
+ENV PHP_RAND_COMMIT=${PHP_RAND_COMMIT}
 
 COPY . /var/www/html
 RUN chown -R www-data:www-data /var/www/html

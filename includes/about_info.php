@@ -55,11 +55,12 @@ function hasUnreleasedChangelogChanges(): bool
 function getPhpRandVersionLabel(): string
 {
     $env = getenv('PHP_RAND_VERSION');
+    $configVersion = getDockerImageConfigVersion();
     if (is_string($env) && $env !== '') {
-        return $env;
+        // Rolling images are built with "dev"; add the release they are based on.
+        return $env === 'dev' && $configVersion !== null ? $configVersion . ' (dev)' : $env;
     }
 
-    $configVersion = getDockerImageConfigVersion();
     if ($configVersion !== null) {
         if (hasUnreleasedChangelogChanges()) {
             return $configVersion . ' (unreleased changes)';
@@ -73,6 +74,40 @@ function getPhpRandVersionLabel(): string
     }
 
     return 'unknown';
+}
+
+/**
+ * Full SHA of the commit this install runs: PHP_RAND_COMMIT (set in Docker builds),
+ * else the checked-out commit read from .git. Null when unknown.
+ */
+function getPhpRandCommit(): ?string
+{
+    $isSha = static fn(string $value): bool => preg_match('/^[0-9a-f]{40,64}$/D', $value) === 1;
+
+    $env = trim((string) getenv('PHP_RAND_COMMIT'));
+    if ($isSha($env)) {
+        return $env;
+    }
+
+    $head = trim((string) aboutReadAppFile('.git/HEAD'));
+    if ($isSha($head)) {
+        return $head;
+    }
+    if (!preg_match('#^ref: (refs/heads/[\w./-]+)$#D', $head, $m) || str_contains($m[1], '..')) {
+        return null;
+    }
+
+    $sha = trim((string) aboutReadAppFile('.git/' . $m[1]));
+    if ($isSha($sha)) {
+        return $sha;
+    }
+
+    // Refs without a loose file are listed in packed-refs.
+    $packed = (string) aboutReadAppFile('.git/packed-refs');
+    if (preg_match('#^([0-9a-f]{40,64}) ' . preg_quote($m[1], '#') . '$#m', $packed, $p)) {
+        return $p[1];
+    }
+    return null;
 }
 
 /**
@@ -271,7 +306,9 @@ function getAboutInfo(): array
 
     return [
         'demo_url' => DEMO_URL,
+        'repo_url' => REPO_URL,
         'php_rand_version' => getPhpRandVersionLabel(),
+        'commit' => getPhpRandCommit(),
         'php_version' => PHP_VERSION,
         'php_sapi' => PHP_SAPI,
         'environment' => isRunningInDocker() ? 'docker' : 'native',
