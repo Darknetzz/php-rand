@@ -716,6 +716,16 @@ const LLM_TOKEN_SCOPE_NOTE = 'Counts are for the text only: BOS, role and chat-t
 const LLM_HF_ENCODINGS = ['deepseek_v4', 'gemma4', 'qwen3'];
 
 /**
+ * Average characters and words per token for the Token Calculator's Convert tab, before the
+ * model's factor. English is the usual rule of thumb; code was measured on this repo's JS and
+ * PHP with the bundled tokenizers (3.3-3.8 characters, 0.34-0.40 words).
+ */
+const TOKEN_CONVERT_RATIOS = [
+    'english' => ['label' => 'English text', 'chars' => 4, 'words' => 0.75],
+    'code' => ['label' => 'Source code', 'chars' => 3.6, 'words' => 0.4],
+];
+
+/**
  * Encoder for a tiktoken encoding (o200k_base, cl100k_base, ...) or one of LLM_HF_ENCODINGS.
  * Vocab files are shipped in includes/data/ so nothing is downloaded at runtime; each encoding is
  * loaded the first time it is used. Throws if it cannot be loaded.

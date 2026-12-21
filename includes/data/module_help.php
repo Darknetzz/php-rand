@@ -49,6 +49,14 @@ return [
     <li>Each token in the text is highlighted, up to 20,000 tokens; longer text is shown plain. For Claude and GPT-6 the highlights are <code>o200k_base</code> tokens, so there are fewer or more of them than the number you asked for.</li>
     <li><strong>Count it</strong> sends the text to the Count tab, to compare costs or check the count.</li>
 </ul>
+<h3 class="h5 mt-4">Convert</h3>
+<p>The <strong>Convert</strong> tab needs no text: enter a number of characters, words or tokens and the other two follow. The field you edited last is kept when you change the model or text type.</p>
+<ul>
+    <li><strong>English text</strong>: 4 characters or 0.75 words per token.</li>
+    <li><strong>Source code</strong>: 3.6 characters or 0.4 words per token.</li>
+    <li>Models estimated at more tokens than <code>o200k_base</code> (most Claude models, &times; 1.2) get fewer characters and words per token.</li>
+</ul>
+<p>Example: 750 words of English is about 1,000 tokens for GPT-5.5 and 1,200 for Claude Opus 5.5. These are averages, so real text differs, and other languages usually need more tokens.</p>
 <p class="text-muted small mb-0">Costs use standard list prices (open-weight models: their maker's own API, DeepSeek off-peak) and leave out prompt caching, batch discounts and OpenAI's higher rates above 272K input tokens, so real bills can be lower or higher.</p>
 HTML,
     'gen_number' => <<<'HTML'

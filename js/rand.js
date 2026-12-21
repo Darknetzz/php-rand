@@ -3315,6 +3315,51 @@ $(document).on("change", ".token-calc-model-check input", function() {
     setTokenCalcHidden($result, hidden);
 });
 
+// Convert tab: characters, words and tokens from whichever field was edited last.
+let tokenConvertBusy = false;
+
+function updateTokenConvert() {
+    const $panel = $("#tokenConvert");
+    if (!$panel.length || tokenConvertBusy) {
+        return;
+    }
+    const source = $panel.data("token-source") || "tokens";
+    const type = $("#token_convert_type option:selected")[0].dataset;
+    const $model = $("#token_convert_model option:selected");
+    const factor = parseFloat($model.attr("data-factor"));
+    // Units per token of the selected model.
+    const perToken = {
+        chars: parseFloat(type.chars) / factor,
+        words: parseFloat(type.words) / factor,
+        tokens: 1
+    };
+    const value = parseFloat($panel.find('[data-token-unit="' + source + '"]').val());
+    const tokens = value / perToken[source];
+    // Setting a formatted field can fire input events of its own.
+    tokenConvertBusy = true;
+    try {
+        $panel.find("[data-token-unit]").each(function() {
+            const unit = this.dataset.tokenUnit;
+            if (unit !== source) {
+                $(this).val(isNaN(tokens) || tokens < 0 ? "" : String(Math.round(tokens * perToken[unit])));
+            }
+        });
+    } finally {
+        tokenConvertBusy = false;
+    }
+    $("#token_convert_ratio").html("≈ " + window.randNumber.html(String(Number(perToken.chars.toFixed(2)))) + " characters and "
+        + window.randNumber.html(String(Number(perToken.words.toFixed(2)))) + " words per token for ").append(document.createTextNode($model.text() + "."));
+}
+
+$(document).on("input", "#tokenConvert [data-token-unit]", function() {
+    if (!tokenConvertBusy) {
+        $("#tokenConvert").data("token-source", this.dataset.tokenUnit);
+        updateTokenConvert();
+    }
+});
+
+$(document).on("change", "#token_convert_model, #token_convert_type", updateTokenConvert);
+
 /* ===================================================================== */
 /*                       FUNCTION: initIconSelects                        */
 /* ===================================================================== */
@@ -3389,6 +3434,9 @@ function loadModule(moduleName) {
             ensureEnhancersForScope($mod).always(function() {
                 window.randNumber.initInputs($mod);
                 window.randNumber.refresh($mod);
+                if (moduleName === "token_calc") {
+                    updateTokenConvert();
+                }
                 addRandomDataButtons($mod);
                 initSubnetMaskUi($mod);
                 initIconSelects($mod);
