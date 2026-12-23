@@ -8,7 +8,6 @@ define("APP_ROOT", dirname(__FILE__, 2));
 
 # Site
 define("SITE_TITLE", "RAND");
-define("SITE_BASE_URL", $_SERVER["REQUEST_SCHEME"] . "://" . $_SERVER["HTTP_HOST"]);
 define("REPO_URL", "https://github.com/Darknetzz/php-rand");
 
 # UI

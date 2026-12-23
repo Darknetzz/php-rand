@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file.
 - **Number formatting** – Large numbers are grouped in results (Number Generator, Unit Converter, Currency, Token Calculator, Calculator, dice totals) and while typing in fields that take large or decimal numbers. The style follows the browser and can be changed under **Number format** in the sidebar settings: `1,234.56`, `1 234,56`, `1.234,56` or off. **Copy** and form submits still use the raw number. Several numbers separated only by commas, spaces or dots stay ungrouped, since `1,234, 5,678` is ambiguous. Fields opt in with `data-number-format="integer|decimal"` and use autoNumeric; if it can't be loaded they stay normal number fields. See `js/rand_number.js` and `num_html()` in `includes/functions.php`.
 - **Token Calculator: Convert** – A **Convert** tab converts between numbers of characters, words and tokens without any text: fill in one and the others follow, for the chosen model and for English text or source code. Results are estimates from typical averages (`modules/token_calc.php`, `js/rand.js`).
 - **Fix: Currency Converter** – Every conversion failed with "Invalid request: missing action", because the form didn't send its action (`modules/currency.php`).
+- **Fix: PHP warning outside Apache** – Removed the unused `SITE_BASE_URL` constant (`includes/config.php`), which logged "Undefined array key REQUEST_SCHEME" on every request under servers such as `php -S`.
 
 <details>
 <summary>📋 Detailed Changes (click to expand)</summary>
