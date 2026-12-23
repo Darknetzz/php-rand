@@ -9,7 +9,7 @@
                 <div class="mb-3">
                     <label class="form-label" for="list_items"><strong>Items</strong> <small class="text-muted">(<span id="list_item_count">0</span> items)</small></label>
                     <textarea name="list_items" id="list_items" class="form-control" rows="10" required placeholder="Alice&#10;Bob&#10;Carol&#10;Dave" style="font-family: monospace;"></textarea>
-                    <small class="text-muted">Up to <?= number_format(LIST_SHUFFLE_MAX_ITEMS) ?> items</small>
+                    <small class="text-muted">Up to <?= num_html(LIST_SHUFFLE_MAX_ITEMS) ?> items</small>
                 </div>
 
                 <div class="form-check form-switch mb-3">
@@ -32,7 +32,7 @@
                 <div class="row g-3 mb-3 list-mode-pick" style="display:none;">
                     <div class="col-md-6">
                         <label class="form-label" for="list_pick">Number to pick</label>
-                        <input type="number" name="list_pick" id="list_pick" class="form-control" value="1" min="1" max="<?= LIST_SHUFFLE_MAX_ITEMS ?>">
+                        <input type="number" data-number-format="integer" name="list_pick" id="list_pick" class="form-control" value="1" min="1" max="<?= LIST_SHUFFLE_MAX_ITEMS ?>">
                         <small class="text-muted">Random winners, no repeats</small>
                     </div>
                 </div>
@@ -47,7 +47,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="list_group_n" id="list_group_n_label">Number of groups</label>
-                        <input type="number" name="list_group_n" id="list_group_n" class="form-control" value="2" min="1" max="<?= LIST_SHUFFLE_MAX_ITEMS ?>">
+                        <input type="number" data-number-format="integer" name="list_group_n" id="list_group_n" class="form-control" value="2" min="1" max="<?= LIST_SHUFFLE_MAX_ITEMS ?>">
                         <small class="text-muted">Group sizes differ by at most one</small>
                     </div>
                 </div>

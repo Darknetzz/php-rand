@@ -72,6 +72,7 @@ function initSshKeyOutputFormatUi($root) {
 function showData(obj, data) {
     if (obj.is("div")) {
         obj.html(data);
+        window.randNumber.refresh(obj);
         if (typeof window.refreshCopyUiAvailability === "function") {
             window.refreshCopyUiAvailability(obj[0]);
         }
@@ -273,6 +274,18 @@ function ensureMarkdownAssets() {
         loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js"),
         ensureHighlightJsAssets("dark")
     );
+}
+
+/** Text to Letter Images: its own script plus marked for Markdown input. */
+function ensureLetterImagesAssets() {
+    return $.when(
+        loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js"),
+        loadScriptOnce("js/letter_images.js")
+    );
+}
+
+function ensureZipAssets() {
+    return loadScriptOnce("https://cdn.jsdelivr.net/npm/fflate@0.8.4/umd/index.js");
 }
 
 function hljsLanguageLabel(langId) {
@@ -3314,6 +3327,51 @@ $(document).on("change", ".token-calc-model-check input", function() {
     setTokenCalcHidden($result, hidden);
 });
 
+// Convert tab: characters, words and tokens from whichever field was edited last.
+let tokenConvertBusy = false;
+
+function updateTokenConvert() {
+    const $panel = $("#tokenConvert");
+    if (!$panel.length || tokenConvertBusy) {
+        return;
+    }
+    const source = $panel.data("token-source") || "tokens";
+    const type = $("#token_convert_type option:selected")[0].dataset;
+    const $model = $("#token_convert_model option:selected");
+    const factor = parseFloat($model.attr("data-factor"));
+    // Units per token of the selected model.
+    const perToken = {
+        chars: parseFloat(type.chars) / factor,
+        words: parseFloat(type.words) / factor,
+        tokens: 1
+    };
+    const value = parseFloat($panel.find('[data-token-unit="' + source + '"]').val());
+    const tokens = value / perToken[source];
+    // Setting a formatted field can fire input events of its own.
+    tokenConvertBusy = true;
+    try {
+        $panel.find("[data-token-unit]").each(function() {
+            const unit = this.dataset.tokenUnit;
+            if (unit !== source) {
+                $(this).val(isNaN(tokens) || tokens < 0 ? "" : String(Math.round(tokens * perToken[unit])));
+            }
+        });
+    } finally {
+        tokenConvertBusy = false;
+    }
+    $("#token_convert_ratio").html("≈ " + window.randNumber.html(String(Number(perToken.chars.toFixed(2)))) + " characters and "
+        + window.randNumber.html(String(Number(perToken.words.toFixed(2)))) + " words per token for ").append(document.createTextNode($model.text() + "."));
+}
+
+$(document).on("input", "#tokenConvert [data-token-unit]", function() {
+    if (!tokenConvertBusy) {
+        $("#tokenConvert").data("token-source", this.dataset.tokenUnit);
+        updateTokenConvert();
+    }
+});
+
+$(document).on("change", "#token_convert_model, #token_convert_type", updateTokenConvert);
+
 /* ===================================================================== */
 /*                       FUNCTION: initIconSelects                        */
 /* ===================================================================== */
@@ -3374,7 +3432,9 @@ function loadModule(moduleName) {
         ? ensureMarkdownAssets()
         : (moduleName === "syntax_highlight"
             ? ensureHighlightJsAssets("dark")
-            : $.Deferred().resolve().promise());
+            : (moduleName === "letter_images"
+                ? ensureLetterImagesAssets()
+                : $.Deferred().resolve().promise()));
 
     return beforeLoad.then(function() {
         return $.ajax({
@@ -3386,10 +3446,18 @@ function loadModule(moduleName) {
             $placeholder.replaceWith(html);
             const $mod = $(selector);
             ensureEnhancersForScope($mod).always(function() {
+                window.randNumber.initInputs($mod);
+                window.randNumber.refresh($mod);
+                if (moduleName === "token_calc") {
+                    updateTokenConvert();
+                }
                 addRandomDataButtons($mod);
                 initSubnetMaskUi($mod);
                 initIconSelects($mod);
                 initSyntaxHighlightUi($mod);
+                if (moduleName === "letter_images") {
+                    initLetterImagesUi($mod);
+                }
             });
         }).fail(function() {
             $placeholder.remove();
@@ -4130,6 +4198,12 @@ $(document).ready(function() {
             window.randUiPrefs.save(p);
             $("#randPrefSpaceScale").val(String(window.randUiPrefs.read().spaceScale));
         });
+        $("#randPrefNumberFormat").val(p0.numberFormat).on("change.randUiPrefs", function () {
+            var p = window.randUiPrefs.read();
+            p.numberFormat = $(this).val();
+            window.randUiPrefs.save(p);
+            window.randNumber.refresh(document);
+        });
     }
 
     var tz = getTimeZone();
@@ -4334,7 +4408,7 @@ $(document).ready(function() {
         if (!copyableId || !inputName) return;
         var contentEl = document.getElementById(copyableId);
         if (!contentEl) return;
-        var text = (contentEl.textContent || contentEl.innerText || '').replace(/\r\n/g, '\n');
+        var text = window.randNumber.rawText(contentEl).replace(/\r\n/g, '\n');
         var $input = $form.find('[name="' + inputName + '"]');
         if (!$input.length) return;
 
@@ -5595,7 +5669,7 @@ function createRandomDataButton($input, options = {}) {
         const formAction = (($form.attr('data-action') || '') + '').toLowerCase();
         const inputType = $input.is('textarea')
             ? 'textarea'
-            : ($input.is('select') ? 'select' : $input.attr('type'));
+            : ($input.is('select') ? 'select' : (window.randNumber.isManaged($input[0]) ? 'number' : $input.attr('type')));
         const placeholder = $input.attr('placeholder') || '';
         const randomData = generateRandomData(inputType, placeholder, $input);
         $input.val(randomData).trigger('change').trigger('input');

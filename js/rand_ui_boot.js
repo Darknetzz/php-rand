@@ -4,9 +4,10 @@
  */
 (function () {
     var KEY = "randUiPrefs";
-    var DEFAULTS = { theme: "dark", uiScale: 0.92, spaceScale: 1, sound: true };
+    var DEFAULTS = { theme: "dark", uiScale: 0.92, spaceScale: 1, sound: true, numberFormat: "auto" };
     var SCALE_OPTIONS = [0.8, 0.85, 0.92, 1, 1.08, 1.16];
     var SPACE_SCALE_OPTIONS = [0.85, 0.95, 1, 1.1, 1.2];
+    var NUMBER_FORMATS = ["auto", "comma-dot", "space-comma", "dot-comma", "off"]; // styles: js/rand_number.js
 
     function snapScale(s) {
         var best = SCALE_OPTIONS[0];
@@ -28,6 +29,10 @@
         return Math.max(0.8, Math.min(1.25, best));
     }
 
+    function validNumberFormat(f) {
+        return NUMBER_FORMATS.indexOf(f) === -1 ? DEFAULTS.numberFormat : f;
+    }
+
     function readPrefs() {
         try {
             var p = JSON.parse(localStorage.getItem(KEY) || "{}");
@@ -45,9 +50,10 @@
             }
             p.spaceScale = snapSpaceScale(ss);
             p.sound = p.sound !== false;
+            p.numberFormat = validNumberFormat(p.numberFormat);
             return p;
         } catch (e) {
-            return { theme: DEFAULTS.theme, uiScale: DEFAULTS.uiScale, spaceScale: DEFAULTS.spaceScale, sound: DEFAULTS.sound };
+            return { theme: DEFAULTS.theme, uiScale: DEFAULTS.uiScale, spaceScale: DEFAULTS.spaceScale, sound: DEFAULTS.sound, numberFormat: DEFAULTS.numberFormat };
         }
     }
 
@@ -70,6 +76,7 @@
         var ss = parseFloat(p.spaceScale, 10);
         p.spaceScale = snapSpaceScale(isNaN(ss) ? DEFAULTS.spaceScale : ss);
         p.sound = p.sound !== false;
+        p.numberFormat = validNumberFormat(p.numberFormat);
         localStorage.setItem(KEY, JSON.stringify(p));
         apply(p);
     }

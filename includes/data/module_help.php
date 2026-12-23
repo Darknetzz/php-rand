@@ -49,6 +49,14 @@ return [
     <li>Each token in the text is highlighted, up to 20,000 tokens; longer text is shown plain. For Claude and GPT-6 the highlights are <code>o200k_base</code> tokens, so there are fewer or more of them than the number you asked for.</li>
     <li><strong>Count it</strong> sends the text to the Count tab, to compare costs or check the count.</li>
 </ul>
+<h3 class="h5 mt-4">Convert</h3>
+<p>The <strong>Convert</strong> tab needs no text: enter a number of characters, words or tokens and the other two follow. The field you edited last is kept when you change the model or text type.</p>
+<ul>
+    <li><strong>English text</strong>: 4 characters or 0.75 words per token.</li>
+    <li><strong>Source code</strong>: 3.6 characters or 0.4 words per token.</li>
+    <li>Models estimated at more tokens than <code>o200k_base</code> (most Claude models, &times; 1.2) get fewer characters and words per token.</li>
+</ul>
+<p>Example: 750 words of English is about 1,000 tokens for GPT-5.5 and 1,200 for Claude Opus 5.5. These are averages, so real text differs, and other languages usually need more tokens.</p>
 <p class="text-muted small mb-0">Costs use standard list prices (open-weight models: their maker's own API, DeepSeek off-peak) and leave out prompt caching, batch discounts and OpenAI's higher rates above 272K input tokens, so real bills can be lower or higher.</p>
 HTML,
     'gen_number' => <<<'HTML'
@@ -695,6 +703,29 @@ HTML,
 </ul>
 <h3 class="h5 mt-4">HTML Output</h3>
 <p>Shows the HTML that marked.js produced. <strong>Copy HTML</strong> copies it so you can paste it into a page or CMS. The highlight colours from the preview are not included.</p>
+HTML,
+    'letter_images' => <<<'HTML'
+<h3 class="h5">How it works</h3>
+<p>Every letter in your text or Markdown is drawn as a small PNG, and the result is an HTML page made of those images. Everything runs in your browser; nothing is sent to the server. Spaces stay as normal text, so lines still wrap between words. The limit is 5,000 letters.</p>
+<h3 class="h5 mt-4">Image names</h3>
+<ul>
+<li><strong>Plain</strong> names each file after its letter: <code>a.png</code>, <code>upper_a.png</code>, or the Unicode number for other characters (<code>u002e.png</code> is a full stop). The letter is also the image's alt text, so screen readers and copying still work.</li>
+<li><strong>Random per letter</strong> gives each distinct letter one random name. The output is small, but the same letter always uses the same file, so someone can work out the text by counting letters.</li>
+<li><strong>Random per occurrence</strong> gives every letter in the text its own file and name, with tiny invisible pixel differences so the file hashes differ too.</li>
+</ul>
+<p>Both random modes also remove alt texts and titles.</p>
+<h3 class="h5 mt-4">Output</h3>
+<ul>
+<li><strong>Download ZIP</strong>: <code>index.html</code> plus an <code>images/</code> folder.</li>
+<li><strong>Download HTML</strong> and <strong>Copy HTML</strong>: one file with the images embedded. It has no image files, so there are no names to see. An embedded image is repeated each time its letter is used, so this version is larger.</li>
+</ul>
+<h3 class="h5 mt-4">Good to know</h3>
+<ul>
+<li>This stops copying and simple scraping, not a determined reader: OCR (text recognition) can still read the images.</li>
+<li>Link addresses, image addresses and word lengths stay visible in the HTML in every mode.</li>
+<li>Screen readers can't read the output of the random modes.</li>
+<li>Markdown is reduced to common formatting tags. Scripts, styles and embedded content are removed.</li>
+</ul>
 HTML,
     'syntax_highlight' => <<<'HTML'
 <h3 class="h5">How it works</h3>

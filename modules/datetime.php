@@ -123,7 +123,7 @@ $defaultReferenceLocal = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i');
                             <div class="row g-4 mb-4">
                                 <div class="col-6 col-md-3">
                                     <label class="form-label mb-2" for="relativeAmount"><strong>Amount</strong></label>
-                                    <input type="number" name="relative_amount" id="relativeAmount" class="form-control form-control-lg" step="any" min="0" value="2" style="font-family: monospace; border: 2px solid #495057;">
+                                    <input type="number" data-number-format="decimal" name="relative_amount" id="relativeAmount" class="form-control form-control-lg" step="any" min="0" value="2" style="font-family: monospace; border: 2px solid #495057;">
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <label class="form-label mb-2" for="relativeUnit"><strong>Unit</strong></label>

@@ -251,8 +251,8 @@ function rng_seed_notes(?string $seed, ?string $warning): string {
  * @param array|null $useAsInput Optional use-as-input button config for two-way converters
  * @return string HTML formatted copyable output element
  */
-function output_copyable(string $content, string $label = "", ?array $useAsInput = null, ?string $extraActionsHtml = null): string {
-    return "<div style='margin-bottom: 15px;'>" . copyableOutput($content, $label, $useAsInput, $extraActionsHtml) . "</div>";
+function output_copyable(string $content, string $label = "", ?array $useAsInput = null, ?string $extraActionsHtml = null, ?string $bodyHtml = null): string {
+    return "<div style='margin-bottom: 15px;'>" . copyableOutput($content, $label, $useAsInput, $extraActionsHtml, $bodyHtml) . "</div>";
 }
 
 // ============================================================================
@@ -339,7 +339,7 @@ function handle_stringgen(array $req): string {
         $table .= "<tr><td>SHA1</td><td><pre>" . hash('sha1', $string) . "</pre></td></tr>";
         $table .= "<tr><td>SHA256</td><td><pre>" . hash('sha256', $string) . "</pre></td></tr>";
         $table .= "<tr><td>SHA512</td><td><pre>" . hash('sha512', $string) . "</pre></td></tr>";
-        $combinations = number_format($poolSize ** $length);
+        $combinations = num_html($poolSize ** $length);
         $limitNote = (empty($max) && empty(array_filter($min))) ? '' : "<br><small>Upper bound: min/max limits reduce this</small>";
         $table .= "<tr><td>Possible combinations</td><td><pre>$combinations (" . $poolSize . "^$length)</pre>$limitNote</td></tr>";
         $table .= "<tr><td>Entropy</td><td>" . entropy_badge_html($length * log($poolSize, 2)) . "$limitNote</td></tr>";
@@ -527,7 +527,7 @@ function handle_numgen(array $req): string {
     }
 
     $joined = joinNumGenResults($results, $separator);
-    $output = output_copyable($joined);
+    $output = output_copyable($joined, bodyHtml: join_numgen_results_html($results, $separator));
 
     $output .= $seed !== null ? rng_seed_notes($seed, $seedRes['warning']) : rng_source_notice(null);
     rng_seed(null);
@@ -1601,7 +1601,7 @@ function handle_token_calc(array $req): string {
 
     $data = require __DIR__ . '/data/llm_models.php';
     $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-    $money = fn(float $v) => '$' . ($v > 0 && $v < 0.01 ? number_format($v, 6) : number_format($v, 4));
+    $money = fn(float $v) => '$' . num_html($v, $v > 0 && $v < 0.01 ? 6 : 4);
 
     $counts = [];
     $fallback = []; // encodings whose tokenizer could not be used
@@ -1629,7 +1629,7 @@ function handle_token_calc(array $req): string {
     $tile = function (string $label, int $value) use ($h): string {
         $id = 'tc_' . uniqid();
         return '<div class="token-calc-tile"><div class="token-calc-tile-label">' . $h($label) . '</div>'
-            . '<div class="token-calc-tile-value">' . number_format($value)
+            . '<div class="token-calc-tile-value">' . num_html($value)
             . '<span class="d-none" id="' . $id . '">' . $value . '</span>'
             . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy ' . $h($label) . '" onclick="copyToClipboard(\'' . $id . '\', this)"><i class="icon-copy"></i></button>'
             . '</div></div>';
@@ -1638,12 +1638,12 @@ function handle_token_calc(array $req): string {
     $heroId = 'tc_' . uniqid();
     $body = '<div class="token-calc-result">'
         . '<div class="token-calc-hero">'
-        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number"' . token_calc_number_style($headline, 'tokens') . '>' . (isset($fallback['o200k_base']) ? '≈ ' : '') . number_format($headline) . '</span>'
+        . '<div class="token-calc-hero-value"><span class="token-calc-hero-number"' . token_calc_number_style($headline, 'tokens') . '>' . (isset($fallback['o200k_base']) ? '≈ ' : '') . num_html($headline) . '</span>'
         . '<span class="d-none" id="' . $heroId . '">' . $headline . '</span>'
         . '<button type="button" class="token-calc-copy" title="Copy" aria-label="Copy token count" onclick="copyToClipboard(\'' . $heroId . '\', this)"><i class="icon-copy"></i></button></div>'
         . '<div class="token-calc-hero-label">tokens <span class="text-muted">(o200k_base)</span></div>'
-        . '<div class="token-calc-hero-sub text-muted">≈ ' . number_format((int) round($headline * $claudeFactor)) . ' Claude (est.) · '
-        . number_format($chars) . ' chars · ' . number_format($words) . ' words</div>'
+        . '<div class="token-calc-hero-sub text-muted">≈ ' . num_html((int) round($headline * $claudeFactor)) . ' Claude (est.) · '
+        . num_html($chars) . ' chars · ' . num_html($words) . ' words</div>'
         . '</div>';
 
     $body .= '<details class="token-calc-details" open><summary>Details: counts, cost and context per model</summary>';
@@ -1689,23 +1689,23 @@ function handle_token_calc(array $req): string {
             $bar = $pct > 100 ? 'bg-danger' : ($pct > 80 ? 'bg-warning' : 'bg-success');
             $rows .= '<tr class="token-calc-row" data-model="' . $h($m['id']) . '" data-provider="' . $h($provider) . '" data-total="' . $h(sprintf('%.10F', $total)) . '">'
                 . '<td title="' . $h($m['id']) . '"><strong>' . $h($m['label']) . '</strong> <span class="token-calc-cheapest badge text-bg-success d-none">cheapest</span>'
-                . '<div class="text-muted token-calc-price">$' . $h(number_format($m['in'], 2)) . ' / $' . $h(number_format($m['out'], 2)) . ' per MTok</div></td>'
-                . '<td class="text-end">' . ($exact ? '' : '≈ ') . number_format($tokens) . '</td>'
+                . '<div class="text-muted token-calc-price">$' . num_html($m['in'], 2) . ' / $' . num_html($m['out'], 2) . ' per MTok</div></td>'
+                . '<td class="text-end">' . ($exact ? '' : '≈ ') . num_html($tokens) . '</td>'
                 . '<td class="text-end">' . $money($inCost) . '</td>'
                 . '<td class="text-end">' . $money($outCost) . '</td>'
                 . '<td class="text-end"><strong>' . $money($total) . '</strong></td>'
                 . '<td class="token-calc-context" title="' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '% of ' . $h(number_format($m['context'])) . ' tokens">'
                 . '<div class="progress" role="progressbar" aria-label="Context used" aria-valuenow="' . (int) min(100, $pct) . '" aria-valuemin="0" aria-valuemax="100">'
                 . '<div class="progress-bar ' . $bar . '" style="width:' . number_format(min(100, $pct), 2, '.', '') . '%"></div></div>'
-                . '<small class="text-muted">' . $h(number_format($pct, $pct < 1 ? 3 : 1)) . '%</small></td>'
+                . '<small class="text-muted">' . num_html($pct, $pct < 1 ? 3 : 1) . '%</small></td>'
                 . '</tr>';
         }
     }
     $rows .= '<tr class="token-calc-empty d-none"><td colspan="6" class="text-center text-muted">No models selected.</td></tr>';
 
-    $body .= '<div class="token-calc-table-head"><strong>Cost per model' . ($calls > 1 ? ' (× ' . number_format($calls) . ' calls)' : '') . '</strong>' . $filter . '</div>';
+    $body .= '<div class="token-calc-table-head"><strong>Cost per model' . ($calls > 1 ? ' (× ' . num_html($calls) . ' calls)' : '') . '</strong>' . $filter . '</div>';
     $body .= '<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 small token-calc-table">'
-        . '<thead><tr><th>Model</th><th class="text-end">Input tok</th><th class="text-end">Input</th><th class="text-end">Output (' . number_format($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
+        . '<thead><tr><th>Model</th><th class="text-end">Input tok</th><th class="text-end">Input</th><th class="text-end">Output (' . num_html($outTokens) . ' tok)</th><th class="text-end">Total</th><th>Context</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody></table></div>';
     $notes = LLM_TOKEN_SCOPE_NOTE . ' ≈ = estimate. Claude has no public offline tokenizer, and the GPT-6 encoding is not published, so those counts are derived from o200k_base. '
         . 'Prices are standard-tier list prices as of ' . $data['as_of'] . ' and exclude caching, batch and long-context rates.';
@@ -1831,22 +1831,22 @@ function handle_token_generate(array $req): string {
     $estimated = $fallback || !$model['exact'] || !$res['exact'];
 
     // The token count is what was asked for, so the headline is the size of the text.
-    $sub = ($estimated ? '≈ ' : '') . number_format($modelTokens) . ' tokens for ' . $h($model['label']);
+    $sub = ($estimated ? '≈ ' : '') . num_html($modelTokens) . ' tokens for ' . $h($model['label']);
     if ($fallback) {
         $sub .= ' · tokenizer unavailable, sized at ~4 characters per token';
     } elseif ($model['exact']) {
         $sub .= ($res['exact'] ? ' · exact (' : ' · closest match (') . $h($model['encoding']) . '), text only';
     } else {
-        $sub .= ' · estimate: ' . number_format($res['tokens']) . ' in ' . $h($model['encoding']) . ' × ' . $h($model['factor']) . ', as Count shows it';
+        $sub .= ' · estimate: ' . num_html($res['tokens']) . ' in ' . $h($model['encoding']) . ' × ' . $h($model['factor']) . ', as Count shows it';
     }
-    $stat = fn(int $value, string $kind, string $label): string => '<div class="token-gen-stat"><span class="token-calc-hero-number"' . token_calc_number_style($value, $kind) . '>' . number_format($value) . '</span>'
+    $stat = fn(int $value, string $kind, string $label): string => '<div class="token-gen-stat"><span class="token-calc-hero-number"' . token_calc_number_style($value, $kind) . '>' . num_html($value) . '</span>'
         . '<div class="token-calc-hero-label">' . $label . '</div></div>';
     $paragraphs = count(preg_split('/\n\s*\n/', trim($res['text'])) ?: []);
 
     $bodyHtml = null;
     $note = '';
     if (!$fallback && $res['tokens'] > TOKEN_GEN_MAX_HIGHLIGHT) {
-        $note = 'Tokens are highlighted up to ' . number_format(TOKEN_GEN_MAX_HIGHLIGHT) . ' tokens; longer text is shown plain.';
+        $note = 'Tokens are highlighted up to ' . num_html(TOKEN_GEN_MAX_HIGHLIGHT) . ' tokens; longer text is shown plain.';
     } elseif (!$fallback && ($tokens = llm_token_strings($res['text'], $model['encoding'])) !== null) {
         $bodyHtml = '';
         foreach ($tokens as $i => $token) {
@@ -1854,7 +1854,7 @@ function handle_token_generate(array $req): string {
         }
         $note = $model['exact']
             ? 'Each highlight is one token.'
-            : 'Each highlight is one ' . $h($model['encoding']) . ' token (' . number_format(count($tokens)) . ' in all). The tokenizer for ' . $h($model['label']) . ' is not published, so its own tokens will differ.';
+            : 'Each highlight is one ' . $h($model['encoding']) . ' token (' . num_html(count($tokens)) . ' in all). The tokenizer for ' . $h($model['label']) . ' is not published, so its own tokens will differ.';
     }
 
     return '<div class="token-calc-result">'
@@ -2169,7 +2169,7 @@ function handle_dice_roll(array $req): string {
     $list = implode(', ', $rolls);
     $summary = "{$count}d{$sides}: {$list}" . ($count > 1 ? ' = ' . array_sum($rolls) : '');
 
-    return dice_tray_html($rolls, $sides, "Rolled {$list}", $summary, historyTool: 'dice_roll')
+    return dice_tray_html($rolls, $sides, "Rolled {$list}", $summary, historyTool: 'dice_roll', total: $count > 1 ? array_sum($rolls) : null)
         . rng_seed_notes($seedRes['seed'], $seedRes['warning']);
 }
 
@@ -2327,7 +2327,7 @@ function handle_dice_notation_roll(string $notation, array $req): string {
     }
 
     return dice_tray_html($rolls, max($dieSides), "Rolled {$expr}: " . implode(', ', $kept) . ", total {$total}", $summary,
-            historyTool: 'dice_roll', dieSides: $dieSides, dropped: $dropped)
+            historyTool: 'dice_roll', dieSides: $dieSides, dropped: $dropped, total: $total)
         . rng_seed_notes($seedRes['seed'], $seedRes['warning']);
 }
 
@@ -2358,8 +2358,9 @@ function result_history_attrs(string $tool, string $text, array $tally = []): st
  * @param array<string,int> $tally Counts added to that history's running tally (e.g. Heads/Tails)
  * @param int[] $dieSides Sides of each die when they differ (dice notation); $sides otherwise
  * @param bool[] $dropped Dice dropped by keep/drop notation, drawn dimmed
+ * @param int|null $total Sum that $summary ends with, shown as a formatted number
  */
-function dice_tray_html(array $rolls, int $sides, string $ariaLabel, string $summary, array $labels = [], string $trayClass = '', string $historyTool = '', array $tally = [], array $dieSides = [], array $dropped = []): string {
+function dice_tray_html(array $rolls, int $sides, string $ariaLabel, string $summary, array $labels = [], string $trayClass = '', string $historyTool = '', array $tally = [], array $dieSides = [], array $dropped = [], ?int $total = null): string {
     $attrs = "data-dice-rolls='" . json_encode($rolls) . "' data-dice-sides='{$sides}'";
     if ($dieSides) {
         $attrs .= " data-dice-sides-list='" . json_encode(array_values($dieSides)) . "'";
@@ -2370,10 +2371,12 @@ function dice_tray_html(array $rolls, int $sides, string $ariaLabel, string $sum
     if ($labels) {
         $attrs .= " data-dice-labels='" . htmlspecialchars(json_encode($labels), ENT_QUOTES) . "'";
     }
+    $summaryHtml = $total === null ? null
+        : htmlspecialchars(substr($summary, 0, -strlen((string) $total)), ENT_QUOTES, 'UTF-8') . num_html($total);
     $class = trim("dice-tray {$trayClass}");
     return "<div class='dice-roll'" . result_history_attrs($historyTool, $summary, $tally) . ">"
         . "<div class='{$class}' role='img' aria-label='" . htmlspecialchars($ariaLabel, ENT_QUOTES) . "' {$attrs}></div>"
-        . "<div class='dice-summary'>" . output_copyable($summary) . "</div>"
+        . "<div class='dice-summary'>" . output_copyable($summary, bodyHtml: $summaryHtml) . "</div>"
         . "</div>";
 }
 
@@ -2474,7 +2477,7 @@ function handle_passphrase(array $req): string {
 
     $count = count($results);
     $out = "<div class='passphrase-meta'>" . entropy_badge_html($bits)
-        . " <small class='text-muted'>{$words} words from a " . number_format(count($wordlist)) . "-word list"
+        . " <small class='text-muted'>{$words} words from a " . num_html(count($wordlist)) . "-word list"
         . ($addDigit ? ' + digit' : '') . ($addSymbol ? ' + symbol' : '') . "</small></div>";
     $out .= output_copyable(implode("\n", $results), $count > 1 ? "{$count} passphrases" : '');
     $out .= rng_source_notice(null);
@@ -2725,9 +2728,9 @@ function handle_currency(array $req): string {
         return formatOutput('Select valid source and target currencies.', type: 'danger');
     }
     if ($from === $to) {
-        $formatted = number_format($amount, 2, '.', ',');
+        $formatted = num_html($amount, 2);
         return formatOutput(
-            '<p class="mb-0"><strong>' . htmlspecialchars($formatted, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ' ' . htmlspecialchars($from, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong> (same currency)</p>'
+            '<p class="mb-0"><strong>' . $formatted . ' ' . htmlspecialchars($from, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong> (same currency)</p>'
         );
     }
     $rate = null;
@@ -2757,13 +2760,13 @@ function handle_currency(array $req): string {
         $rate = (float) $payload['rates'][$to];
     }
     $converted = $amount * $rate;
-    $outAmt = number_format($converted, 2, '.', ',');
-    $outRate = rtrim(rtrim(number_format($rate, 8, '.', ''), '0'), '.') ?: '0';
-    $html = '<p class="lead mb-1"><strong>' . htmlspecialchars(number_format($amount, 2, '.', ','), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ' '
+    $outAmt = num_html($converted, 2);
+    $outRate = num_html(rtrim(rtrim(number_format($rate, 8, '.', ''), '0'), '.') ?: '0');
+    $html = '<p class="lead mb-1"><strong>' . num_html($amount, 2) . ' '
         . htmlspecialchars($from, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong> = <strong>'
-        . htmlspecialchars($outAmt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ' ' . htmlspecialchars($to, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong></p>';
+        . $outAmt . ' ' . htmlspecialchars($to, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong></p>';
     $html .= '<p class="text-muted small mb-0">Applied rate: 1 ' . htmlspecialchars($from, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ' = '
-        . htmlspecialchars($outRate, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ' ' . htmlspecialchars($to, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+        . $outRate . ' ' . htmlspecialchars($to, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
     return formatOutput($html);
 }
 
@@ -4191,7 +4194,7 @@ function handle_brainfuck(array $req): string {
             $output .= "<strong>📊 Stats:</strong><br>";
             $output .= "Input length: <code>" . strlen($input) . " characters</code><br>";
             $output .= "Brainfuck code length: <code>" . strlen($bfCode) . " characters</code><br>";
-            $output .= "Ratio: <code>" . number_format(strlen($bfCode) / strlen($input), 2) . "x</code>";
+            $output .= "Ratio: <code>" . num_html(strlen($bfCode) / strlen($input), 2) . "x</code>";
             $output .= "</div>";
             $output .= "</div>";
             return $output;

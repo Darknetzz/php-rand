@@ -192,6 +192,11 @@ $navbarItems = [
                 "formalName" => "Markdown",
                 "icon"       => icon('square-m')
             ],
+            "letter_images" => [
+                "name"       => "letter_images",
+                "formalName" => "Text to Letter Images",
+                "icon"       => icon('images')
+            ],
             "syntax_highlight" => [
                 "name"       => "syntax_highlight",
                 "formalName" => "Syntax Highlighter",
@@ -393,6 +398,16 @@ $navHTML .= '
               <option value="1">Standard (100%)</option>
               <option value="1.1">Comfortable (110%)</option>
               <option value="1.2">Relaxed (120%)</option>
+            </select>
+          </div>
+          <div class="mt-3 mb-0">
+            <label class="form-label mb-1 small opacity-75" for="randPrefNumberFormat">Number format</label>
+            <select class="form-select form-select-sm" id="randPrefNumberFormat">
+              <option value="auto">Browser default</option>
+              <option value="comma-dot">1,234.56</option>
+              <option value="space-comma">1 234,56</option>
+              <option value="dot-comma">1.234,56</option>
+              <option value="off">Off (1234.56)</option>
             </select>
           </div>
           <div class="form-check form-switch mt-3 mb-0">

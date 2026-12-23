@@ -18,7 +18,7 @@ $fakeDefaults = ['name', 'email', 'phone'];
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <label class="form-label" for="lorem_count">How many</label>
-                            <input type="number" name="lorem_count" id="lorem_count" class="form-control form-control-lg" value="3" min="1" max="<?= LOREM_MAX['words'] ?>" required>
+                            <input type="number" data-number-format="integer" name="lorem_count" id="lorem_count" class="form-control form-control-lg" value="3" min="1" max="<?= LOREM_MAX['words'] ?>" required>
                         </div>
                         <div class="col-md-8">
                             <label class="form-label d-block">Of</label>
@@ -66,8 +66,8 @@ $fakeDefaults = ['name', 'email', 'phone'];
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <label class="form-label" for="fake_rows">Rows</label>
-                            <input type="number" name="fake_rows" id="fake_rows" class="form-control form-control-lg" value="10" min="1" max="<?= FAKE_DATA_MAX_ROWS ?>" required>
-                            <small class="text-muted">1–<?= number_format(FAKE_DATA_MAX_ROWS) ?></small>
+                            <input type="number" data-number-format="integer" name="fake_rows" id="fake_rows" class="form-control form-control-lg" value="10" min="1" max="<?= FAKE_DATA_MAX_ROWS ?>" required>
+                            <small class="text-muted">1–<?= num_html(FAKE_DATA_MAX_ROWS) ?></small>
                         </div>
                         <div class="col-md-8">
                             <label class="form-label d-block">Format</label>
