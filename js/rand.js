@@ -276,6 +276,18 @@ function ensureMarkdownAssets() {
     );
 }
 
+/** Text to Letter Images: its own script plus marked for Markdown input. */
+function ensureLetterImagesAssets() {
+    return $.when(
+        loadScriptOnce("https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js"),
+        loadScriptOnce("js/letter_images.js")
+    );
+}
+
+function ensureZipAssets() {
+    return loadScriptOnce("https://cdn.jsdelivr.net/npm/fflate@0.8.4/umd/index.js");
+}
+
 function hljsLanguageLabel(langId) {
     const id = String(langId || "");
     if (typeof hljs !== "undefined" && hljs.getLanguage) {
@@ -3420,7 +3432,9 @@ function loadModule(moduleName) {
         ? ensureMarkdownAssets()
         : (moduleName === "syntax_highlight"
             ? ensureHighlightJsAssets("dark")
-            : $.Deferred().resolve().promise());
+            : (moduleName === "letter_images"
+                ? ensureLetterImagesAssets()
+                : $.Deferred().resolve().promise()));
 
     return beforeLoad.then(function() {
         return $.ajax({
@@ -3441,6 +3455,9 @@ function loadModule(moduleName) {
                 initSubnetMaskUi($mod);
                 initIconSelects($mod);
                 initSyntaxHighlightUi($mod);
+                if (moduleName === "letter_images") {
+                    initLetterImagesUi($mod);
+                }
             });
         }).fail(function() {
             $placeholder.remove();

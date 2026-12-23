@@ -8,9 +8,20 @@ All notable changes to this project are documented in this file.
 
 ### Major Features
 
+- **Text to Letter Images** – New tool under Text & Data (`modules/letter_images.php`). Converts text or Markdown to HTML where every letter is its own PNG, with a live preview. Image names can be plain (`a.png`), random per letter, or random per occurrence (every letter gets its own file with a different hash). Download as a ZIP (`index.html` + `images/`) or as one HTML file with embedded images, or copy the HTML. Font, size and colours can be set. Runs in the browser.
 - **Number formatting** – Large numbers are grouped in results (Number Generator, Unit Converter, Currency, Token Calculator, Calculator, dice totals) and while typing in fields that take large or decimal numbers. The style follows the browser and can be changed under **Number format** in the sidebar settings: `1,234.56`, `1 234,56`, `1.234,56` or off. **Copy** and form submits still use the raw number. Several numbers separated only by commas, spaces or dots stay ungrouped, since `1,234, 5,678` is ambiguous. Fields opt in with `data-number-format="integer|decimal"` and use autoNumeric; if it can't be loaded they stay normal number fields. See `js/rand_number.js` and `num_html()` in `includes/functions.php`.
 - **Token Calculator: Convert** – A **Convert** tab converts between numbers of characters, words and tokens without any text: fill in one and the others follow, for the chosen model and for English text or source code. Results are estimates from typical averages (`modules/token_calc.php`, `js/rand.js`).
 - **Fix: Currency Converter** – Every conversion failed with "Invalid request: missing action", because the form didn't send its action (`modules/currency.php`).
+
+<details>
+<summary>📋 Detailed Changes (click to expand)</summary>
+
+#### Text to Letter Images
+
+- `js/letter_images.js` (loaded on demand): parses the input in an inert document, keeps only known tags and attributes, draws the letters on a canvas with the fonts in `fonts/`, and shows the result in a sandboxed iframe. Limit: 5,000 letters.
+- `js/rand.js`: `ensureLetterImagesAssets()`, and `ensureZipAssets()`, which loads `fflate` 0.8.4 from jsDelivr when a ZIP is downloaded.
+
+</details>
 
 ---
 

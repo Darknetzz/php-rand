@@ -121,6 +121,7 @@ include_once("modules/dashboard.php");
                     <ul class="mb-3">
                         <li><code>dashboard</code> (display only)</li>
                         <li><code>markdown</code> (rendered in browser with JS)</li>
+                        <li><code>letter_images</code> (letters drawn as images in browser)</li>
                         <li><code>syntax_highlight</code> (highlight.js in browser; rich copy for Word/OneNote)</li>
                         <li><code>gen_image</code> (opens external image generator page)</li>
                     </ul>

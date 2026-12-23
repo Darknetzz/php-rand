@@ -704,6 +704,29 @@ HTML,
 <h3 class="h5 mt-4">HTML Output</h3>
 <p>Shows the HTML that marked.js produced. <strong>Copy HTML</strong> copies it so you can paste it into a page or CMS. The highlight colours from the preview are not included.</p>
 HTML,
+    'letter_images' => <<<'HTML'
+<h3 class="h5">How it works</h3>
+<p>Every letter in your text or Markdown is drawn as a small PNG, and the result is an HTML page made of those images. Everything runs in your browser; nothing is sent to the server. Spaces stay as normal text, so lines still wrap between words. The limit is 5,000 letters.</p>
+<h3 class="h5 mt-4">Image names</h3>
+<ul>
+<li><strong>Plain</strong> names each file after its letter: <code>a.png</code>, <code>upper_a.png</code>, or the Unicode number for other characters (<code>u002e.png</code> is a full stop). The letter is also the image's alt text, so screen readers and copying still work.</li>
+<li><strong>Random per letter</strong> gives each distinct letter one random name. The output is small, but the same letter always uses the same file, so someone can work out the text by counting letters.</li>
+<li><strong>Random per occurrence</strong> gives every letter in the text its own file and name, with tiny invisible pixel differences so the file hashes differ too.</li>
+</ul>
+<p>Both random modes also remove alt texts and titles.</p>
+<h3 class="h5 mt-4">Output</h3>
+<ul>
+<li><strong>Download ZIP</strong>: <code>index.html</code> plus an <code>images/</code> folder.</li>
+<li><strong>Download HTML</strong> and <strong>Copy HTML</strong>: one file with the images embedded. It has no image files, so there are no names to see. An embedded image is repeated each time its letter is used, so this version is larger.</li>
+</ul>
+<h3 class="h5 mt-4">Good to know</h3>
+<ul>
+<li>This stops copying and simple scraping, not a determined reader: OCR (text recognition) can still read the images.</li>
+<li>Link addresses, image addresses and word lengths stay visible in the HTML in every mode.</li>
+<li>Screen readers can't read the output of the random modes.</li>
+<li>Markdown is reduced to common formatting tags. Scripts, styles and embedded content are removed.</li>
+</ul>
+HTML,
     'syntax_highlight' => <<<'HTML'
 <h3 class="h5">How it works</h3>
 <p>Paste code in <strong>Code</strong>. The <strong>Highlighted preview</strong> updates in your browser shortly after you stop typing, using highlight.js. Nothing is sent to the server.</p>

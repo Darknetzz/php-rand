@@ -192,6 +192,11 @@ $navbarItems = [
                 "formalName" => "Markdown",
                 "icon"       => icon('square-m')
             ],
+            "letter_images" => [
+                "name"       => "letter_images",
+                "formalName" => "Text to Letter Images",
+                "icon"       => icon('images')
+            ],
             "syntax_highlight" => [
                 "name"       => "syntax_highlight",
                 "formalName" => "Syntax Highlighter",

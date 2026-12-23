@@ -51,6 +51,7 @@ A comprehensive collection of useful developer tools built with PHP and modern w
 - String tools (trim, reverse, shuffle, case conversion, etc.)
 - Serialization (JSON, YAML, XML)
 - Markdown editor (client-side live preview)
+- Text to letter images (text/Markdown to HTML with one PNG per letter, optional random image names; ZIP or single file)
 - Minify (CSS and JavaScript)
 - Metaphone (phonetic key generation)
 - Brainfuck converter

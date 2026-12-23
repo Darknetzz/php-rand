@@ -2119,3 +2119,15 @@ th.tablehead,
 .module-sound-btn + .module-help-btn {
   margin-left: 0;
 }
+
+/* Text to Letter Images: sandboxed preview of the generated page */
+.letter-images-preview {
+  width: 100%;
+  min-height: 420px;
+  border: 1px solid var(--tblr-border-color, #495057);
+  border-radius: 0.5rem;
+}
+#letterImagesInput {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
